@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Elsewhere</string>
+    <string name="app_name" translatable="false">Elsewhere</string>
     <string name="choose_launcher">Choose home app</string>
     <string name="cannot_open">This app can\'t be opened</string>
     <string name="search">Search</string>

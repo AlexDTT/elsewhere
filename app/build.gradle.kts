@@ -44,6 +44,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // Lets people choose the launcher's language in Android's settings.
+    androidResources { generateLocaleConfig = true }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
