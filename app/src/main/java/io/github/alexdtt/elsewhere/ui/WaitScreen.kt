@@ -30,6 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,7 +61,7 @@ fun WaitScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            stringResource(R.string.wait_title), Modifier.padding(bottom = 40.dp),
+            stringResource(R.string.wait_title), Modifier.padding(bottom = 40.dp).semantics { heading() },
             fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
         )
         Pause(app, opensToday, idea, left)
@@ -96,6 +100,8 @@ fun CountdownText(left: Int, after: String, modifier: Modifier) = AnimatedConten
 ) { seconds ->
     Text(
         if (seconds > 0) "$seconds" else after,
+        // A screen reader says when the wait is over, not every second.
+        if (seconds > 0) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         fontSize = if (seconds > 0) 64.sp else 22.sp, lineHeight = if (seconds > 0) 72.sp else 30.sp,
         fontWeight = FontWeight.Light, textAlign = TextAlign.Center,
     )

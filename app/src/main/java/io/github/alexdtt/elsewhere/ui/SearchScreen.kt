@@ -52,6 +52,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -122,7 +124,7 @@ fun SearchScreen(
             // Apps take their own taps, so only the empty places close the group.
             else Column(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
                 Text(
-                    stringResource(group.title), Modifier.padding(start = 24.dp, bottom = 8.dp),
+                    stringResource(group.title), Modifier.padding(start = 24.dp, bottom = 8.dp).semantics { heading() },
                     fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
                 )
                 AppGrid(groups[group].orEmpty(), layout, actions)

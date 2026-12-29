@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -195,6 +196,7 @@ fun AppItem(
             .combinedClickable(
                 interactionSource = touches,
                 indication = null,
+                role = Role.Button,
                 onLongClickLabel = options,
                 onClick = { actions.open(app, bounds) },
                 onLongClick = {

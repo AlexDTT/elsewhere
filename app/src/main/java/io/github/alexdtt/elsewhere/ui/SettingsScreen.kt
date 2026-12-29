@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -112,7 +113,7 @@ fun SettingsScreen(
     }
     LazyColumn(state = list, modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
-            Text(stringResource(R.string.settings), Modifier.padding(20.dp), fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settings), Modifier.padding(20.dp).semantics { heading() }, fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold)
             Section { ActionRow(R.string.choose_launcher, onChooseLauncher) }
             Text(
                 stringResource(R.string.settings_delay), Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp),
@@ -214,7 +215,7 @@ fun Separator(start: Dp = 16.dp) =
 @Composable
 private fun ActionRow(@StringRes text: Int, onClick: () -> Unit) = Text(
     stringResource(text),
-    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
     fontSize = 16.sp,
 )
 
@@ -240,7 +241,7 @@ fun IdeaRow(saved: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun Heading(@StringRes text: Int) =
-    Text(stringResource(text), Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 6.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(text), Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 6.dp).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun Summary(@StringRes text: Int) = Text(

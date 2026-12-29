@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -166,7 +168,7 @@ private fun Page(
     other: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-    Text(stringResource(title), Modifier.padding(top = 32.dp), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+    Text(stringResource(title), Modifier.padding(top = 32.dp).semantics { heading() }, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
     if (text != null) Text(stringResource(text), Modifier.padding(top = 12.dp), color = QuietInk, fontSize = 16.sp, lineHeight = 23.sp)
     Column(
         Modifier.weight(1f).fillMaxWidth().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(top = 24.dp),

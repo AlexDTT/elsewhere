@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -126,7 +127,7 @@ private fun IconGrid(modifier: Modifier, onRowHeight: (Int) -> Unit, icons: @Com
 @Composable
 private fun SearchPill(background: Background?, onSearch: () -> Unit) {
     Box(
-        Modifier.height(48.dp).clickable(interactionSource = null, indication = null, onClick = onSearch)
+        Modifier.height(48.dp).clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onSearch)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -168,7 +169,7 @@ private fun Clock(now: Long, onClick: () -> Unit, modifier: Modifier) {
     val date = Date(now)
     val time = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
     Column(
-        modifier.clickable(interactionSource = null, indication = null, onClick = onClick),
+        modifier.clickable(interactionSource = null, indication = null, onClickLabel = stringResource(R.string.show_alarms), onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
