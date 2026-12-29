@@ -27,13 +27,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="32%" alt="Home screen with a large clock, seven apps and a dock">
+  <img src="docs/screenshots/home.png" width="32%" alt="Home screen with a large clock, six apps and a dock">
   <img src="docs/screenshots/search.png" width="32%" alt="Search screen with apps in groups such as Travel and Tools">
   <img src="docs/screenshots/wait.png" width="32%" alt="Ten second pause before Chrome opens, with the text Opened 3 times today">
 </p>
 
 > [!NOTE]
-> **Early version.** It works day to day, but it has only been used on one phone, an OPPO with Android 13. The text is in English only.
+> **Early version.** It works day to day, but it has only been used on one phone, an OPPO with Android 13. The text is in English and European Portuguese.
 
 ## Features
 
@@ -47,8 +47,12 @@
     <td valign="top"><strong>Rules that survive an impulse</strong><br>Stricter rules apply at once. Looser ones ask "Are you sure?" and wait 10 seconds. At night they can't be made looser at all.</td>
   </tr>
   <tr>
-    <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Your own photo sits behind them.</td>
-    <td valign="top"><strong>Search in groups</strong><br>Swipe up or down to find your other apps, sorted into groups like Travel, Money and Work.</td>
+    <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Hold an icon and drag it to where you want it. Your own photo sits behind them.</td>
+    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Your setup in a file</strong><br>Save your rules, home screen and ideas, for example for a new phone. Restoring them later follows the same rules as any looser change.</td>
+    <td valign="top"><strong>Made with screen readers in mind</strong><br>Icons can also be moved without dragging. The end of the pause is read aloud.</td>
   </tr>
 </table>
 
@@ -82,9 +86,10 @@ I'm sharing it because I'm surely not the only one. It should be free, private a
 | Topic | How Elsewhere handles it |
 |---|---|
 | **Internet** | No permission. The app can't send anything anywhere. |
+| **Other permissions** | Two small ones. `REQUEST_DELETE_PACKAGES` lets it ask Android to uninstall an app. Android always asks you first. `EXPAND_STATUS_BAR` opens the notifications when you swipe down. It can't read them. |
 | **Your data** | It doesn't ask for contacts, location, notifications, usage history or Accessibility. |
 | **What it saves** | Your layout, rules, ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. All of it stays on your phone. |
-| **Backups** | Its data is left out of cloud backups and transfers to a new phone. |
+| **Backups** | Its data is left out of cloud backups and transfers to a new phone. You can save your setup to a file yourself, wherever you want it. |
 
 Like every home screen, it can see which apps you have installed, because it has to show them. You can check the permissions yourself in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml).
 
@@ -126,19 +131,26 @@ You need Android 11 or newer. There is no ready-made download yet, so you have t
 
 4. Open Elsewhere and follow the short setup. It asks which apps distract you, lets you label each one and ends by making Elsewhere your home app.
 
-The build is signed with your own computer's debug key. A build from another computer won't install over it unless you uninstall first, which erases the launcher's settings.
+Your build is signed with your computer's debug key, unless you make your own key with `scripts/create-key.sh`. A build signed with another key won't install over it, so you would have to uninstall first. That erases the launcher's settings, so save your setup to a file before you do.
 
 ## Using it
 
 | To | Do this |
 |---|---|
-| Open search | Swipe up or down on the home screen, or tap **Search** |
+| Open search | Swipe up on the home screen, or tap **Search** |
+| Open the notifications | Swipe down on the home screen |
 | Close search | Swipe down from the top of the list |
 | Close a group | Tap an empty spot, or go back |
-| Add, move or remove an app | Hold its icon |
+| Add or remove an app | Hold its icon |
+| Move an app | Hold its icon, then drag it. It can go into the dock too |
 | Use an app's shortcuts, such as a new event | Hold its icon. Distracting apps have none, so nothing skips the pause |
-| Uninstall an app or change its notifications | Hold its icon and tap **App info** |
+| Uninstall an app | Hold its icon and tap **Uninstall**. Apps that came with the phone don't have this |
+| Change an app's notifications | Hold its icon and tap **App info** |
 | Open the settings | Hold an empty part of the home screen |
+| Use the same photo as phone wallpaper | In the settings, under **Background** |
+| Save or restore your setup | In the settings, under **Your setup** |
+| Report a problem | In the settings, under **About** |
+| Change the launcher's language | In Android's settings, under languages for each app. It follows your phone by default, in English or Portuguese. This needs Android 13 or newer |
 | See your alarms | Tap the clock |
 
 Swipes that start at the very edge of the screen belong to Android, so start a little further in.
