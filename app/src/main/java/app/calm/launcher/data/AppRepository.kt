@@ -46,6 +46,9 @@ class AppRepository(private val context: Context) : AppSource {
                 )
             }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+        // Drawing the icons leaves every app's original artwork behind. The launcher then sits idle, so
+        // without this it could stay in memory for hours.
+        Runtime.getRuntime().gc()
         return InstalledApps(apps, clock = apps.handling(Intent(AlarmClock.ACTION_SHOW_ALARMS)))
     }
 

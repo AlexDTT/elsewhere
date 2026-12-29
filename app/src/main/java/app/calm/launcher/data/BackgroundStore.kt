@@ -25,10 +25,17 @@ class BackgroundStore(private val context: Context) : BackgroundSource {
     private val file = File(context.filesDir, "background.jpg")
 
     override fun load(): Background {
-        val custom = BitmapFactory.decodeFile(file.path)
-        val picture = custom ?: screen().let { builtInBackground(it.width(), it.height()) }
-        return Background(picture.asImageBitmap(), picture.blurredCopy().asImageBitmap(), isCustom = custom != null)
+        // A hardware bitmap lives only in graphics memory. An ordinary one would be kept there and in the app.
+        val custom = BitmapFactory.decodeFile(file.path, options { inPreferredConfig = Bitmap.Config.HARDWARE })
+        val small = if (custom == null) null else BitmapFactory.decodeFile(file.path, options { inSampleSize = 8 })
+        if (custom != null && small != null) return Background(custom.asImageBitmap(), small.blurredCopy().asImageBitmap(), true)
+        val drawn = screen().let { builtInBackground(it.width(), it.height()) }
+        val blurred = drawn.blurredCopy()
+        val photo = drawn.copy(Bitmap.Config.HARDWARE, false)?.also { drawn.recycle() } ?: drawn
+        return Background(photo.asImageBitmap(), blurred.asImageBitmap(), isCustom = false)
     }
+
+    private fun options(set: BitmapFactory.Options.() -> Unit) = BitmapFactory.Options().apply(set)
 
     private fun screen() = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
 

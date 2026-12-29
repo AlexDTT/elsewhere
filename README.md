@@ -2,9 +2,23 @@
 
 A quiet home screen for Android. It adds a short pause before the apps you open out of boredom and hides them at night.
 
-Most of us don't decide to scroll for an hour. We unlock the phone and tap an icon without thinking. Then the hour is gone. Calm Launcher makes that tap a decision again, without blocking the apps you need.
+<p>
+  <img src="docs/screenshots/home.png" width="240" alt="Home screen with a large clock, seven apps and a dock">
+  <img src="docs/screenshots/search.png" width="240" alt="Search screen with apps in groups such as Travel and Tools">
+  <img src="docs/screenshots/wait.png" width="240" alt="Ten second pause before Chrome opens, with the text Opened 3 times today">
+</p>
 
 > **Early version.** It works day to day, but it has only been used on one phone, an OPPO with Android 13. The text is in English only.
+
+## Why I built this
+
+I kept opening apps out of boredom. I would unlock my phone, tap an icon without thinking and lose far more time than I meant to.
+
+I wanted a phone that helps with that: less doomscrolling, less social media, less browsing late at night and less of other addictions that live on a phone. I didn't want to give up the useful parts. I still need messages, maps and my bank.
+
+The usual answers didn't fit. Blocking everything is easy to switch off when it gets in the way. Buying a basic phone means losing the apps I need. Then I realised that the home screen is where it all starts. If I built my own, I could decide which apps show up, when they appear and how they open. So that's what I made: a home screen that makes me stop for a moment and choose.
+
+I'm sharing it because I'm surely not the only one. It should be free, private and light enough to run on almost any phone, not just new ones.
 
 ## What it does
 
@@ -40,6 +54,17 @@ You can move any app to another group in the settings, except Phone and Settings
 Like every home screen, it can see which apps you have installed, because it has to show them.
 
 You can check the permissions yourself in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml).
+
+## Kept light on purpose
+
+I want this to run well on almost any phone, so keeping it light is a goal from the start. Version 0.8.3, measured on an OPPO Find X3 Lite:
+
+- **Download size:** about 2 MB.
+- **Memory:** about 70 MB while you use another app. Version 0.8.2 used about 133 MB.
+- **Opening:** about 0.3 seconds from a cold start.
+- **In the background:** no services of its own. The clock only updates while the launcher is on screen.
+
+It hasn't been measured on older or cheaper phones yet. Battery use hasn't been measured either.
 
 ## What it can't do
 
@@ -96,7 +121,7 @@ The on-screen tests erase the launcher's settings, so the script never runs them
 
 ## How it was made
 
-The idea, the planning and the decisions are mine. Claude Opus 5.6, an AI model by Anthropic, helped write the code, the tests and this README.
+The idea, the planning and the decisions are mine. Claude Opus 5.6 helped write the code, the tests and this README.
 
 ## Licence
 
