@@ -223,6 +223,10 @@ class LauncherViewModel(
 
     fun remove(app: AppEntry) = changeLayout(R.string.home_full) { without(app.id) }
 
+    /** Puts an app right [before] another one on the home screen, or last. */
+    fun move(app: AppEntry, toDock: Boolean, before: String?) =
+        changeLayout(if (toDock) R.string.dock_full else R.string.home_full) { moved(app.id, toDock, before, it) }
+
     fun setNight(hours: Hours) = choose { chooseNight(hours, it) }
 
     fun setWindow(hours: Hours) = choose { chooseWindow(hours, it) }

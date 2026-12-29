@@ -114,4 +114,7 @@
         <item quantity="one">Opened once today</item>
         <item quantity="other">Opened %d times today</item>
     </plurals>
+    <string name="options">Options</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
 </resources>

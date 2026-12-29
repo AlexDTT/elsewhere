@@ -50,6 +50,7 @@ fun LauncherScreen(
         openShortcut = viewModel::openShortcut,
         info = viewModel::openInfo,
         uninstall = viewModel::uninstall,
+        move = viewModel::move,
     )
     val reveal = rememberReveal()
     // Search lies over the home screen, so both count as one place here.

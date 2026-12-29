@@ -50,6 +50,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +83,8 @@ class AppActions(
     val openShortcut: (AppEntry, Shortcut, Rect?) -> Unit,
     val info: (AppEntry) -> Unit,
     val uninstall: (AppEntry) -> Unit,
+    /** Puts an app in the dock or grid, right before the app with the last value as its ID, or at the end. */
+    val move: (AppEntry, Boolean, String?) -> Unit,
 )
 
 val Ink = Color(0xFFF2F2F4)
@@ -147,8 +152,8 @@ fun AppIcon(app: AppEntry, size: Dp, description: String? = null) {
 
 /** An app as it looks on the home screen: its icon with the name below. */
 @Composable
-fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier: Modifier = Modifier) =
-    AppItem(app, layout, actions, modifier.clip(RoundedCornerShape(16.dp))) {
+fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier: Modifier = Modifier, drag: HomeDrag? = null) =
+    AppItem(app, layout, actions, modifier.clip(RoundedCornerShape(16.dp)), drag) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             AppIcon(app, 60.dp)
             Text(
@@ -160,7 +165,7 @@ fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier
         }
     }
 
-/** Tap opens the app. Press and hold shows what else it can do and where it can be placed. */
+/** Tap opens the app. Press and hold shows what else it can do. With [drag], moving on from there picks it up. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppItem(
@@ -168,6 +173,7 @@ fun AppItem(
     layout: HomeLayout,
     actions: AppActions,
     modifier: Modifier = Modifier,
+    drag: HomeDrag? = null,
     content: @Composable () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -178,20 +184,26 @@ fun AppItem(
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     var shortcuts by remember { mutableStateOf(emptyList<Shortcut>()) }
+    if (drag?.app != null) menuOpen = false
+    val options = stringResource(R.string.options)
+    val moves = if (drag == null) emptyList() else moves(app, layout, actions)
     Box(
         modifier
             .onGloballyPositioned { bounds = it.boundsInWindow().toAndroidRectF().run { Rect().also(::roundOut) } }
             .graphicsLayer { alpha = if (pressed) 0.55f else 1f }
+            .semantics { if (moves.isNotEmpty()) customActions = moves }
             .combinedClickable(
                 interactionSource = touches,
                 indication = null,
+                onLongClickLabel = options,
                 onClick = { actions.open(app, bounds) },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    drag?.hold(app)
                     focus.clearFocus() // Or the keyboard would come back with the home screen.
                     scope.launch {
                         shortcuts = actions.shortcuts(app) // Before the menu opens, so nothing moves under the finger.
-                        menuOpen = true
+                        if (drag?.app == null) menuOpen = true
                     }
                 },
             ),
@@ -221,6 +233,17 @@ fun AppItem(
             if (app.canUninstall) Choice(R.string.uninstall, actions.uninstall)
         }
     }
+}
+
+/** Moving an icon without dragging it, for people who use a screen reader or a switch. */
+@Composable
+private fun moves(app: AppEntry, layout: HomeLayout, actions: AppActions): List<CustomAccessibilityAction> {
+    val inDock = app.id in layout.dock
+    val icons = if (inDock) layout.dock else layout.grid
+    val place = icons.indexOf(app.id)
+    val earlier = CustomAccessibilityAction(stringResource(R.string.move_earlier)) { actions.move(app, inDock, icons[place - 1]); true }
+    val later = CustomAccessibilityAction(stringResource(R.string.move_later)) { actions.move(app, inDock, icons.getOrNull(place + 2)); true }
+    return listOfNotNull(earlier.takeIf { place > 0 }, later.takeIf { place in 0 until icons.lastIndex })
 }
 
 @Composable
