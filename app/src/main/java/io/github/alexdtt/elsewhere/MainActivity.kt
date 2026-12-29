@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -108,10 +109,17 @@ class MainActivity : ComponentActivity() {
         is Event.Open -> check(repository.open(event.app, event.from, growingFrom(event.from)))
         is Event.OpenShortcut -> check(repository.openShortcut(event.app, event.shortcut, event.from, growingFrom(event.from)))
         is Event.Wallpaper -> openWallpaper(event.picture)
+        is Event.Page -> openPage(event.address)
         Event.ChooseHome -> if (isHomeApp()) Unit else openHomeSettings()
         is Event.Info -> check(repository.openInfo(event.app))
         is Event.Uninstall -> check(repository.uninstall(event.app))
         Event.Notifications -> repository.openNotifications()
+    }
+
+    private fun openPage(address: String) = try {
+        startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
+    } catch (_: ActivityNotFoundException) {
+        toast(R.string.cannot_open_page)
     }
 
     /** Android shows the picture and asks before setting it, so this needs no permission. */

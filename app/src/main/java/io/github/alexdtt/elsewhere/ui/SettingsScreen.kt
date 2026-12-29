@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -103,6 +104,7 @@ fun SettingsScreen(
     onChooseLauncher: () -> Unit,
     onSaveSetup: () -> Unit,
     onRestoreSetup: () -> Unit,
+    onPage: (String) -> Unit,
     list: LazyListState = rememberLazyListState(),
 ) {
     val undoNote: @Composable (String) -> Unit = { key ->
@@ -169,12 +171,33 @@ fun SettingsScreen(
             }
         }
         item {
+            Heading(R.string.about)
+            Summary(R.string.about_summary)
+            Section {
+                VersionRow()
+                Separator()
+                ActionRow(R.string.source_code) { onPage(PROJECT) }
+                Separator()
+                ActionRow(R.string.report_problem) { onPage("$PROJECT/issues/new") }
+            }
             Spacer(Modifier.height(28.dp))
         }
     }
 }
 
 val CORNER = 16.dp
+
+private const val PROJECT = "https://github.com/AlexDTT/elsewhere"
+
+@Composable
+private fun VersionRow() {
+    val context = LocalContext.current
+    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text(stringResource(R.string.version), Modifier.weight(1f), fontSize = 16.sp)
+        Text(version, color = QuietInk, fontSize = 16.sp)
+    }
+}
 
 @Composable
 fun Section(

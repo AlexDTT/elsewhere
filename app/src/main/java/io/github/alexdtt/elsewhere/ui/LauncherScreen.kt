@@ -129,6 +129,7 @@ fun LauncherScreen(
                     onChooseLauncher = onChooseLauncher,
                     onSaveSetup = onSaveSetup,
                     onRestoreSetup = onRestoreSetup,
+                    onPage = viewModel::openPage,
                     list = settingsList,
                 )
                 is Screen.Confirm -> ConfirmScreen(

@@ -64,6 +64,7 @@ sealed interface Event {
     data class Uninstall(val app: AppEntry) : Event
     data object Notifications : Event
     data class Wallpaper(val picture: Uri) : Event
+    data class Page(val address: String) : Event
     data object ChooseHome : Event
     data class Message(@StringRes val text: Int) : Event
 }
@@ -306,6 +307,13 @@ class LauncherViewModel(
         mutableState.update { it.copy(layout = saved.layout, ideas = saved.ideas) }
         layoutSource.save(saved.layout)
         pauseSource.saveIdeas(saved.ideas)
+    }
+
+    /** Pages open in a browser, and those are hidden at night. */
+    fun openPage(address: String) {
+        refreshTime()
+        val current = state.value
+        send(if (current.minute in current.rules.night) Event.Message(R.string.night_title) else Event.Page(address))
     }
 
     fun choosePhoto(uri: Uri) {

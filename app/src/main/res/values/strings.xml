@@ -127,4 +127,10 @@
     <string name="cannot_save_file">The file can\'t be saved there</string>
     <string name="cannot_use_file">This isn\'t a file saved by Elsewhere</string>
     <string name="setup_restore">Use a saved setup</string>
+    <string name="about">About</string>
+    <string name="about_summary">Free and open source. Elsewhere has no internet permission, so nothing you do here leaves your phone.</string>
+    <string name="version">Version</string>
+    <string name="source_code">Source code</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="cannot_open_page">No browser can open this page</string>
 </resources>
