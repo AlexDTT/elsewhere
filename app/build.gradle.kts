@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "app.calm.launcher"
+    namespace = "io.github.alexdtt.elsewhere"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.calm.launcher"
+        applicationId = "io.github.alexdtt.elsewhere"
         minSdk = 30
         targetSdk = 36
         versionCode = 18

@@ -17,5 +17,5 @@ echo "Logic tests and lint passed."
 "$adb" -s "$emulator" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
 report=$(mktemp)
 trap 'rm -f "$report"' EXIT
-"$adb" -s "$emulator" shell am instrument -w app.calm.launcher.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
+"$adb" -s "$emulator" shell am instrument -w io.github.alexdtt.elsewhere.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
 grep -q "^OK (" "$report" # am instrument always exits with 0, so check its report.

@@ -1,0 +1,453 @@
+package io.github.alexdtt.elsewhere
+
+import android.text.format.DateFormat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import io.github.alexdtt.elsewhere.model.AppEntry
+import io.github.alexdtt.elsewhere.model.Category
+import io.github.alexdtt.elsewhere.model.Choice
+import io.github.alexdtt.elsewhere.model.Group
+import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.Hours
+import io.github.alexdtt.elsewhere.model.Rules
+import io.github.alexdtt.elsewhere.model.Setup
+import io.github.alexdtt.elsewhere.model.SetupStep
+import io.github.alexdtt.elsewhere.model.Shortcut
+import io.github.alexdtt.elsewhere.ui.AppActions
+import io.github.alexdtt.elsewhere.ui.CalmTheme
+import io.github.alexdtt.elsewhere.ui.HomeScreen
+import io.github.alexdtt.elsewhere.ui.HomeWithSearch
+import io.github.alexdtt.elsewhere.ui.rememberReveal
+import io.github.alexdtt.elsewhere.ui.SearchScreen
+import io.github.alexdtt.elsewhere.ui.ConfirmScreen
+import io.github.alexdtt.elsewhere.ui.LeaveScreen
+import io.github.alexdtt.elsewhere.ui.SettingsScreen
+import io.github.alexdtt.elsewhere.ui.SetupActions
+import io.github.alexdtt.elsewhere.ui.SetupScreen
+import io.github.alexdtt.elsewhere.ui.WaitScreen
+import java.util.Date
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import androidx.test.espresso.Espresso
+import org.junit.Rule
+import org.junit.Test
+
+/** Each screen on its own, with made-up apps. */
+class ScreensTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val events = mutableListOf<String>()
+    private val maps = fakeApp("Maps")
+    private val mail = fakeApp("Mail")
+    private val browser = fakeApp("Surf", Group.BROWSER)
+    private val apps = listOf(mail, maps, browser)
+    private val actions = AppActions(
+        open = { app, _ -> events += "open ${app.label}" },
+        addToGrid = { events += "grid ${it.label}" },
+        addToDock = { events += "dock ${it.label}" },
+        remove = { events += "remove ${it.label}" },
+        canPlace = { it.defaultGroup != Group.BROWSER },
+        shortcuts = { if (it.label == "Mail") listOf(Shortcut("new", "New message", null)) else emptyList() },
+        openShortcut = { app, shortcut, _ -> events += "${shortcut.id} ${app.label}" },
+        info = { events += "info ${it.label}" },
+    )
+
+    private fun showHome(layout: HomeLayout) = rule.setContent {
+        CalmTheme {
+            HomeScreen(
+                apps, layout, actions, now = 0, background = null,
+                onSearch = { events += "search" }, onSettings = { events += "settings" },
+                onClock = { events += "clock" },
+            )
+        }
+    }
+
+    private fun showSetup(start: SetupStep, isHome: Boolean = false): () -> Setup {
+        var setup by mutableStateOf(Setup(start))
+        rule.setContent {
+            CalmTheme {
+                SetupScreen(setup, apps, listOf("", "", ""), { isHome }, SetupActions(
+                    next = { setup = setup.next(apps) },
+                    select = { app, on -> setup = setup.select(app, on) },
+                    group = { app, group -> setup = setup.with(app, group) }, window = {},
+                    night = {}, hides = { setup = setup.copy(hidesAtNight = it) }, idea = { _, text -> events += text },
+                    finish = { events += "finish $it" },
+                ))
+            }
+        }
+        return { setup }
+    }
+
+    @Test fun setupSuggestsAppsAndLetsPeopleChangeThem() {
+        val setup = showSetup(SetupStep.APPS)
+        rule.onNodeWithText("Surf").assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithText("Maps").assertIsOff().performClick().assertIsOn()
+        assertEquals(listOf(maps), apps.filter(setup()::isSelected))
+        rule.onNodeWithText("Continue").performClick()
+        rule.onNodeWithText("Quiet nights").assertIsDisplayed()
+    }
+
+    @Test fun setupLetsPeopleLabelTheirApps() {
+        val setup = showSetup(SetupStep.APPS)
+        rule.onNodeWithText("Distracting", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Maps").performClick()
+        rule.onNodeWithText("Distracting", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Hidden except during scrolling time").performClick()
+        assertEquals(Group.SCROLLING, setup().group(maps))
+        rule.onNodeWithText("Continue").performClick()
+        rule.onNodeWithText("Scrolling time").assertIsDisplayed()
+    }
+
+    @Test fun setupIdeasAreOptional() {
+        val setup = showSetup(SetupStep.IDEAS)
+        rule.onNodeWithText("Optional", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Skip").performClick()
+        assertEquals(SetupStep.TRY, setup().step)
+    }
+
+    @Test fun scrollingTimeCanBeSwitchedOff() {
+        showSettings(Rules())
+        rule.onNodeWithText("Use scrolling time").performScrollTo().assertIsOn().performClick()
+        assertEquals(listOf("window false"), events)
+    }
+
+    @Test fun withoutScrollingTimeItsHoursAreGone() {
+        showSettings(Rules(mapOf(Rules.WINDOW_SWITCH to Rules.OFF)))
+        rule.onNodeWithText("Use scrolling time").performScrollTo().assertIsOff()
+        rule.onAllNodesWithText("From").assertCountEquals(1) // Only the night has hours.
+    }
+
+    @Test fun setupAsksForTheHomeAppOnlyWhenNeeded() {
+        showSetup(SetupStep.HOME)
+        rule.onNodeWithText("Not now").performClick()
+        rule.onNodeWithText("Choose home app").performClick()
+        assertEquals(listOf("finish false", "finish true"), events)
+    }
+
+    @Test fun setupIsReadyWhenItIsAlreadyTheHomeApp() {
+        showSetup(SetupStep.HOME, isHome = true)
+        rule.onNodeWithText("Not now").assertDoesNotExist()
+        rule.onNodeWithText("Done").performClick()
+        assertEquals(listOf("finish false"), events)
+    }
+
+    private fun showSearch(shown: List<AppEntry> = apps) = rule.setContent {
+        CalmTheme { SearchScreen(shown, HomeLayout(), actions, { events += "settings" }, { events += "close" }) }
+    }
+
+    private fun showSettings(rules: Rules) = rule.setContent {
+        CalmTheme {
+            SettingsScreen(
+                apps, rules, { it.defaultGroup }, {}, {}, { events += "window $it" }, { app, group -> events += "${app.label} $group" },
+                now = System.currentTimeMillis(), realNow = 0, onUndo = { events += "undo $it" },
+                listOf("", "Read", ""), { index, text -> events += "idea $index $text" }, hasPhoto = false, { events += "photo" }, {}, { events += "home app" },
+            )
+        }
+    }
+
+    @Test fun waitOnlyLetsYouOpenAfterTenSeconds() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CalmTheme { WaitScreen(maps, opensToday = 3, idea = "10 push-ups", { events += "open" }, { events += "cancel" }, clock = { rule.mainClock.currentTime }) }
+        }
+        rule.mainClock.advanceTimeBy(9_500)
+        rule.onNodeWithText("Open").assertIsNotEnabled().performClick()
+        assertTrue(events.isEmpty())
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Still want to open it?").assertIsDisplayed()
+        rule.onNodeWithText("Open").assertIsEnabled().performClick()
+        assertEquals(listOf("open"), events)
+    }
+
+    @Test fun neverMindWorksDuringTheWait() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CalmTheme { WaitScreen(maps, opensToday = 3, idea = "10 push-ups", { events += "open" }, { events += "cancel" }, clock = { rule.mainClock.currentTime }) }
+        }
+        rule.onNodeWithText("Take a moment").assertIsDisplayed()
+        rule.onNodeWithText("Opened 3 times today").assertIsDisplayed()
+        rule.onNodeWithText("10 push-ups").assertIsDisplayed()
+        rule.onNodeWithText("Never mind").performClick()
+        assertEquals(listOf("cancel"), events)
+    }
+
+    @Test fun homeShowsOnlyPlacedApps() {
+        showHome(HomeLayout(dock = listOf(maps.id), grid = listOf(mail.id, "gone/Main")))
+        rule.onNodeWithContentDescription("Maps").performClick()
+        rule.onNodeWithText("Mail").performClick()
+        rule.onNodeWithText("Surf").assertDoesNotExist()
+        assertEquals(listOf("open Maps", "open Mail"), events)
+    }
+
+    @Test fun homeGestures() {
+        showHome(HomeLayout())
+        rule.onRoot().performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.7f) }
+        rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
+        rule.onRoot().performTouchInput { longClick(center) }
+        assertEquals(listOf("search", "search", "settings"), events)
+    }
+
+    @Test fun swipingUpFromTheDockOpensSearchAndNotTheApp() {
+        showHome(HomeLayout(dock = listOf(maps.id)))
+        rule.onNodeWithContentDescription("Maps").performTouchInput { swipeUp(startY = centerY, endY = centerY - 600f) }
+        assertEquals(listOf("search"), events)
+    }
+
+    @Test fun tappingTheClockOpensTheClockApp() {
+        showHome(HomeLayout())
+        val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
+        rule.onNodeWithText(DateFormat.format(pattern, Date(0)).toString(), useUnmergedTree = true).performClick()
+        assertEquals(listOf("clock"), events)
+    }
+
+    @Test fun holdingAnAppOffersToRemoveIt() {
+        showHome(HomeLayout(grid = listOf(mail.id)))
+        rule.onNodeWithText("Mail").performTouchInput { longClick() }
+        rule.onNodeWithText("Remove from home screen").performClick()
+        assertEquals(listOf("remove Mail"), events)
+    }
+
+    @Test fun holdingAnAppShowsItsShortcuts() {
+        showHome(HomeLayout(grid = listOf(mail.id, maps.id)))
+        rule.onNodeWithText("Mail").performTouchInput { longClick() }
+        rule.onNodeWithText("New message").performClick()
+        rule.onNodeWithText("Maps").performTouchInput { longClick() }
+        rule.onNodeWithText("New message").assertDoesNotExist()
+        rule.onNodeWithText("App info").performClick()
+        assertEquals(listOf("new Mail", "info Maps"), events)
+    }
+
+    @Test fun holdingAnAppInSearchPutsTheKeyboardAway() {
+        showSearch()
+        rule.onNode(hasSetTextAction()).performClick().assertIsFocused()
+        rule.onNodeWithContentDescription("Mail").performTouchInput { longClick() }
+        rule.onNodeWithText("App info").performClick()
+        rule.onNode(hasSetTextAction()).assertIsNotFocused()
+    }
+
+    @Test fun searchFiltersAndGoOpensTheFirstResult() {
+        showSearch()
+        rule.onNode(hasSetTextAction()).performTextInput("map")
+        rule.onNodeWithText("Mail").assertDoesNotExist()
+        rule.onNode(hasSetTextAction()).performImeAction()
+        assertEquals(listOf("open Maps"), events)
+    }
+
+    @Test fun appsAreGroupedAndALargeGroupOpens() {
+        val tools = (1..6).map { fakeApp("Tool$it").copy(category = Category.TOOLS) }
+        showSearch(tools + fakeApp("Bank").copy(category = Category.MONEY))
+        rule.onNodeWithText("Travel").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Bank").performClick()
+        rule.onNodeWithText("Tool6").assertDoesNotExist()
+        rule.onNodeWithText("Tools").performClick()
+        rule.onNodeWithText("Tool6").performClick()
+        assertEquals(listOf("open Bank", "open Tool6"), events)
+        Espresso.pressBack()
+        rule.onNodeWithText("Money").assertIsDisplayed()
+        rule.onNodeWithText("Choose home app").assertDoesNotExist()
+    }
+
+    @Test fun anEmptySpotInAGroupClosesIt() {
+        showSearch((1..6).map { fakeApp("Tool$it").copy(category = Category.TOOLS) })
+        rule.onNodeWithText("Tools").performClick()
+        rule.onNodeWithText("Tool6").performClick()
+        assertEquals(listOf("open Tool6"), events)
+        rule.onNodeWithText("Tool6").assertIsDisplayed()
+        rule.onRoot().performTouchInput { click(Offset(centerX, height * 0.8f)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Tool6").assertDoesNotExist()
+        rule.onNodeWithText("Tools").assertIsDisplayed()
+        assertEquals(listOf("open Tool6"), events)
+    }
+
+    @Test fun pullingSearchDownClosesItOnlyFromTheTop() {
+        // Enough apps in different groups to make the list scroll.
+        showSearch(Category.entries.map { fakeApp("App$it").copy(category = it) })
+        fun swipe(down: Boolean) = rule.onRoot().performTouchInput {
+            if (down) swipeDown(height * 0.4f, height * 0.7f) else swipeUp(height * 0.8f, height * 0.3f)
+        }
+        swipe(down = false)
+        rule.waitForIdle()
+        swipe(down = true) // Only brings the list back to its top.
+        rule.waitForIdle()
+        assertTrue(events.isEmpty())
+        repeat(2) { if (events.isEmpty()) { swipe(down = true); rule.waitForIdle() } }
+        assertEquals(listOf("close"), events)
+    }
+
+    @Test fun pullingDownBesideTheListClosesSearch() {
+        showSearch()
+        rule.onNode(hasSetTextAction()).performTouchInput { swipeDown(startY = centerY, endY = centerY + 600f) }
+        assertEquals(listOf("close"), events)
+    }
+
+    /** The home screen with search over it, as in the app. */
+    private fun showBoth() {
+        var searching by mutableStateOf(false)
+        rule.setContent {
+            CalmTheme {
+                HomeWithSearch(
+                    rememberReveal(), searching,
+                    home = { drag -> HomeScreen(apps, HomeLayout(listOf(maps.id)), actions, 0, null, { searching = true; events += "search" }, {}, {}, drag) },
+                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, {}, { searching = false; events += "close" }, drag) },
+                )
+            }
+        }
+    }
+
+    @Test fun searchFollowsTheFingerAndGoesBackIfItReturns() {
+        showBoth()
+        rule.onNode(hasSetTextAction()).assertDoesNotExist()
+        rule.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -40f)) }
+            repeat(10) { moveBy(Offset(0f, 40f)) }
+            up()
+        }
+        rule.waitForIdle()
+        assertTrue(events.isEmpty())
+        rule.onNodeWithContentDescription("Maps").performClick()
+        assertEquals(listOf("open Maps"), events)
+    }
+
+    @Test fun searchOpensAndClosesOverTheHomeScreen() {
+        showBoth()
+        rule.onRoot().performTouchInput { swipeUp(height * 0.7f, height * 0.4f) }
+        rule.onNode(hasSetTextAction()).assertIsDisplayed()
+        // A pull that goes back up again leaves search open.
+        rule.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 40f)) }
+            repeat(10) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("search"), events)
+        rule.onRoot().performTouchInput { swipeDown(height * 0.4f, height * 0.7f) }
+        rule.waitForIdle()
+        assertEquals(listOf("search", "close"), events)
+        rule.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test fun searchMovesTheWayTheFingerDoes() {
+        showBoth()
+        fun top() = rule.onNode(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        rule.onRoot().performTouchInput { swipeUp(height * 0.7f, height * 0.4f) }
+        rule.waitForIdle()
+        val open = top()
+        rule.onRoot().performTouchInput { down(center); repeat(5) { moveBy(Offset(0f, 40f)) } }
+        rule.waitForIdle()
+        assertTrue("Search went up while the finger went down", top() > open)
+        rule.onRoot().performTouchInput { up() }
+    }
+
+    @Test fun aTapWhileSearchClosesReachesTheHomeScreen() {
+        showBoth()
+        rule.onRoot().performTouchInput { swipeUp(height * 0.7f, height * 0.4f) }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { swipeDown(height * 0.4f, height * 0.7f) }
+        rule.mainClock.advanceTimeBy(48)
+        rule.onNodeWithContentDescription("Maps").performClick()
+        assertEquals(listOf("search", "close", "open Maps"), events)
+    }
+
+    @Test fun ideasCanBeWritten() {
+        showSettings(Rules())
+        rule.onNodeWithText("Read").performScrollTo().performTextReplacement("Call Ana")
+        assertEquals(listOf("idea 1 Call Ana"), events)
+    }
+
+    @Test fun browsersCannotBePlacedOnTheHomeScreen() {
+        showSearch()
+        rule.onNodeWithContentDescription("Surf").performTouchInput { longClick() }
+        rule.onNodeWithText("Add to home screen").assertDoesNotExist()
+        rule.onNodeWithText("App info").performClick()
+        rule.onNodeWithContentDescription("Mail").performTouchInput { longClick() }
+        rule.onNodeWithText("Add to home screen").performClick()
+        assertEquals(listOf("info Surf", "grid Mail"), events)
+    }
+
+    @Test fun settingsOfferHomeAppAtTheTopAndPhotoChoice() {
+        showSettings(Rules())
+        rule.onNodeWithText("Choose home app").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Choose photo").performScrollTo().performClick()
+        assertEquals(listOf("home app", "photo"), events)
+    }
+
+    private fun showQuestion(choice: Choice, app: AppEntry? = null, minute: Int = 12 * 60) = rule.setContent {
+        CalmTheme {
+            ConfirmScreen(
+                choice, app, Rules(), minute, { events += "keep" }, { events += "change" }, clock = { rule.mainClock.currentTime },
+            )
+        }
+    }
+
+    private val later = Rules().chooseNight(Hours(23 * 60, 7 * 60), now = 0)
+
+    @Test fun looserHoursCanOnlyBeConfirmedAfterTenSeconds() {
+        rule.mainClock.autoAdvance = false
+        showQuestion(later)
+        rule.onNodeWithText("Night hours will change", substring = true).assertIsDisplayed()
+        rule.mainClock.advanceTimeBy(9_500)
+        rule.onNodeWithText("Change").assertIsNotEnabled()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Change").assertIsEnabled().performClick()
+        rule.onNodeWithText("Keep my hours").performClick()
+        assertEquals(listOf("change", "keep"), events)
+    }
+
+    @Test fun nothingCanBeLoosenedAtNight() {
+        showQuestion(later, minute = 23 * 60)
+        rule.onNodeWithText("Not during night hours").assertIsDisplayed()
+        rule.onNodeWithText("Change").assertDoesNotExist()
+        rule.onNodeWithText("OK").performClick()
+        assertEquals(listOf("keep"), events)
+    }
+
+    @Test fun looserAppsNameTheApp() {
+        showQuestion(Rules().chooseGroup(maps.packageName, Group.MESSAGING, Group.NORMAL, now = 0), maps)
+        rule.onNodeWithText("Maps will change from “Distracting” to “Always available”.").assertIsDisplayed()
+        rule.onNodeWithText("Keep it as it is").assertIsDisplayed()
+    }
+
+    @Test fun aStricterChangeOffersUndo() {
+        showSettings(Rules().run { with(chooseNight(Hours(22 * 60, 18 * 60), now = 0), now = 0) })
+        rule.onNodeWithText("Undo").assertIsDisplayed().performClick()
+        assertEquals(listOf("undo night"), events)
+    }
+
+    @Test fun leavingTheLauncherAsksFirst() {
+        rule.setContent { CalmTheme { LeaveScreen({ events += "stay" }, { events += "leave" }) } }
+        rule.onNodeWithText("Are you sure?").assertIsDisplayed()
+        rule.onNodeWithText("Keep Elsewhere").performClick()
+        rule.onNodeWithText("Choose another home app").performClick()
+        assertEquals(listOf("stay", "leave"), events)
+    }
+}
