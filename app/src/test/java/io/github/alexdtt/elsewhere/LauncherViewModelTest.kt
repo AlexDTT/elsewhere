@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import io.github.alexdtt.elsewhere.data.AppSource
 import io.github.alexdtt.elsewhere.data.BackgroundSource
+import io.github.alexdtt.elsewhere.data.BackupSource
 import io.github.alexdtt.elsewhere.data.LayoutSource
 import io.github.alexdtt.elsewhere.data.PauseSource
 import io.github.alexdtt.elsewhere.data.RulesSource
@@ -18,9 +19,10 @@ import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
+import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.Setup
-import io.github.alexdtt.elsewhere.model.Shortcut
 import io.github.alexdtt.elsewhere.model.SetupStep
+import io.github.alexdtt.elsewhere.model.Shortcut
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,7 @@ class LauncherViewModelTest {
     private var savedIdeas = listOf("", "", "")
     private var savedOpens = OpensToday()
     private var savedSetup: Setup? = null
+    private var savedFile: SavedSetup? = null
     private val newNote = Shortcut("new", "New", null)
     private var appsChanged = {}
     private val events = mutableListOf<Event>()
@@ -88,6 +91,7 @@ class LauncherViewModelTest {
             override fun load() = Background(NoImage, NoImage, isCustom = false)
             override fun save(uri: Uri) = false
             override fun clear() = Unit
+            override fun shareable() = null
         },
         object : PauseSource {
             override fun loadIdeas() = savedIdeas
@@ -99,10 +103,82 @@ class LauncherViewModelTest {
             override fun load() = savedSetup
             override fun save(setup: Setup?) { savedSetup = setup }
         },
+        object : BackupSource {
+            override fun write(file: String, saved: SavedSetup): Boolean { savedFile = saved; return true }
+            override fun read(file: String) = savedFile
+        },
         realTime = { real }, clock = { now }, io = dispatcher,
     ).also { viewModel -> CoroutineScope(dispatcher).launch { viewModel.events.collect { events += it } } }
 
     private fun LauncherViewModel.labels() = state.value.available.map { it.label }
+
+    private val looser = SavedSetup(HomeLayout(listOf(notes.id)), Rules(mapOf(Rules.NIGHT to "0-0")), listOf("Read", "", ""))
+
+    @Test fun `a new phone can start from a saved setup`() {
+        savedSetup = Setup()
+        savedFile = looser
+        val launcher = start()
+        launcher.readSetup("file")
+        assertEquals(Screen.Home, launcher.state.value.screen)
+        assertEquals(looser, SavedSetup(savedLayout, savedRules, savedIdeas))
+        assertEquals(null, savedSetup)
+        assertEquals(listOf<Event>(Event.ChooseHome), events)
+    }
+
+    @Test fun `restoring later asks first and never works at night`() {
+        savedFile = looser
+        val launcher = start()
+        launcher.readSetup("file")
+        assertEquals(Screen.Restore(looser), launcher.state.value.screen)
+        assertEquals(Rules(), savedRules)
+        now = time(23)
+        launcher.restore(looser)
+        assertEquals(Rules(), savedRules)
+        now = time(12)
+        launcher.restore(looser)
+        assertEquals(looser.rules, savedRules)
+    }
+
+    @Test fun `a file from elsewhere changes nothing`() {
+        val launcher = start()
+        launcher.readSetup("file")
+        assertEquals(Screen.Home, launcher.state.value.screen)
+        assertEquals(listOf<Event>(Event.Message(R.string.cannot_use_file)), events)
+    }
+
+    @Test fun `a file changed by hand is cleaned up`() {
+        val messy = SavedSetup(HomeLayout(List(9) { "a$it" } + "a0", listOf("a0", "b", "b")), Rules(mapOf("x" to "y", "app:a" to "NORMAL")), listOf("i".repeat(99)))
+        val clean = messy.checked()
+        assertEquals(HomeLayout(listOf("a0", "a1", "a2", "a3"), listOf("b")), clean.layout)
+        assertEquals(setOf("app:a"), clean.rules.values.keys)
+        assertEquals(listOf(40, 0, 0), clean.ideas.map { it.length })
+    }
+
+    @Test fun `pages stay closed at night`() {
+        val launcher = start()
+        launcher.openPage("page")
+        now = time(23)
+        launcher.openPage("page")
+        assertEquals(listOf(Event.Page("page"), Event.Message(R.string.night_title)), events)
+    }
+
+    @Test fun `apps can be moved within and between the grid and dock`() {
+        savedLayout = HomeLayout(dock = listOf(clock.id), grid = listOf(notes.id, feed.id, chat.id))
+        val launcher = start()
+        launcher.move(chat, toDock = false, before = notes.id)
+        assertEquals(listOf(chat.id, notes.id, feed.id), savedLayout.grid)
+        launcher.move(notes, toDock = true, before = null)
+        assertEquals(HomeLayout(listOf(clock.id, notes.id), listOf(chat.id, feed.id)), savedLayout)
+    }
+
+    @Test fun `an app stays where it is when the dock is full`() {
+        savedLayout = HomeLayout(dock = listOf(clock.id, chat.id, feed.id, phone.id), grid = listOf(notes.id))
+        start().move(notes, toDock = true, before = null)
+        assertEquals(listOf(notes.id), savedLayout.grid)
+        assertEquals(listOf<Event>(Event.Message(R.string.dock_full)), events)
+        start().move(phone, toDock = true, before = clock.id) // Moving within a full dock still works.
+        assertEquals(phone.id, savedLayout.dock.first())
+    }
 
     @Test fun `normal apps open at once`() {
         start().open(notes)
@@ -315,19 +391,16 @@ class LauncherViewModelTest {
     @Test fun `labels chosen in the setup become the rules`() {
         savedSetup = Setup()
         val launcher = start()
-        assertFalse(launcher.state.value.setup!!.rules(launcher.state.value.adjustable).hasWindow)
         launcher.setupGroup(notes, Group.SCROLLING)
         launcher.setupGroup(chat, Group.SHORT_WAIT)
-        launcher.setupWindow(Hours(12 * 60, 13 * 60))
         launcher.setupSelect(browser, false)
         launcher.setupSelect(browser, true)
         launcher.finishSetup()
         val groups = listOf(notes, chat, browser, clock).map(launcher.state.value::group)
         assertEquals(listOf(Group.SCROLLING, Group.SHORT_WAIT, Group.BROWSER, Group.NORMAL), groups)
-        assertTrue(savedRules.hasWindow)
-        assertTrue("Notes" in launcher.labels()) // It is 12:00.
-        now = time(14)
-        launcher.refreshTime()
+        assertFalse(savedRules.hasWindow) // Only the settings turn it on.
+        assertTrue("Notes" in launcher.labels())
+        launcher.setHasWindow(true)
         assertFalse("Notes" in launcher.labels())
     }
 
@@ -368,6 +441,11 @@ class LauncherViewModelTest {
         launcher.openShortcut(chat, newNote, null)
         assertEquals(1, events.size)
         assertEquals(Screen.Wait(chat), launcher.state.value.screen)
+    }
+
+    @Test fun `a wallpaper that can't be made says so`() {
+        start().useAsWallpaper()
+        assertEquals(listOf(Event.Message(R.string.cannot_set_wallpaper)), events)
     }
 
     @Test fun `newly installed apps appear`() {
