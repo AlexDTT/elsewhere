@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         is Event.OpenShortcut -> check(repository.openShortcut(event.app, event.shortcut, event.from, growingFrom(event.from)))
         is Event.Wallpaper -> openWallpaper(event.picture)
         is Event.Info -> check(repository.openInfo(event.app))
+        is Event.Uninstall -> check(repository.uninstall(event.app))
         Event.Notifications -> repository.openNotifications()
     }
 

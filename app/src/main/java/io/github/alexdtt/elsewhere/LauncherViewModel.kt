@@ -57,6 +57,7 @@ sealed interface Event {
     data class Open(val app: AppEntry, val from: Rect?) : Event
     data class OpenShortcut(val app: AppEntry, val shortcut: Shortcut, val from: Rect?) : Event
     data class Info(val app: AppEntry) : Event
+    data class Uninstall(val app: AppEntry) : Event
     data object Notifications : Event
     data class Wallpaper(val picture: Uri) : Event
     data class Message(@StringRes val text: Int) : Event
@@ -198,6 +199,8 @@ class LauncherViewModel(
         if (state.value.group(app) == Group.NORMAL) send(Event.OpenShortcut(app, shortcut, from)) else open(app, from)
 
     fun openInfo(app: AppEntry) = send(Event.Info(app))
+
+    fun uninstall(app: AppEntry) = send(Event.Uninstall(app))
 
     fun openNotifications() = send(Event.Notifications)
 

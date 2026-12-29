@@ -12,6 +12,8 @@ data class AppEntry(
     /** Phone and Settings can never be restricted, so there is always a way to call and a way out. */
     val isProtected: Boolean,
     val category: Category = Category.OTHER,
+    /** Apps that came with the phone can't be uninstalled. */
+    val canUninstall: Boolean = false,
 ) {
     val id: String = "$packageName/$activityName"
 }

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Asks Android to uninstall an app. Android always asks you first. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Opens the notifications when swiping down on the home screen. It can't read them. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Lets us see apps that have a launcher icon, without the broad

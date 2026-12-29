@@ -79,6 +79,7 @@ class AppActions(
     val shortcuts: suspend (AppEntry) -> List<Shortcut>,
     val openShortcut: (AppEntry, Shortcut, Rect?) -> Unit,
     val info: (AppEntry) -> Unit,
+    val uninstall: (AppEntry) -> Unit,
 )
 
 val Ink = Color(0xFFF2F2F4)
@@ -217,6 +218,7 @@ fun AppItem(
                 MenuLine()
             }
             Choice(R.string.app_info, actions.info)
+            if (app.canUninstall) Choice(R.string.uninstall, actions.uninstall)
         }
     }
 }

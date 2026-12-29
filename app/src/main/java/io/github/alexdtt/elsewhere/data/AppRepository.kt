@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,7 @@ class AppRepository(private val context: Context) : AppSource {
             .filter { it.componentName.packageName != context.packageName }
             .map {
                 val name = it.componentName.packageName
+                val isSystemApp = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
                 AppEntry(
                     label = it.label.toString(),
                     packageName = name,
@@ -42,10 +44,8 @@ class AppRepository(private val context: Context) : AppSource {
                     icon = renderIcon(it.getIcon(0), iconSize),
                     defaultGroup = Rules.defaultGroup(name, name in browsers),
                     isProtected = name in essential,
-                    category = Category.of(
-                        name, it.applicationInfo.category,
-                        isSystemApp = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                    ),
+                    category = Category.of(name, it.applicationInfo.category, isSystemApp),
+                    canUninstall = !isSystemApp,
                 )
             }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
@@ -77,8 +77,15 @@ class AppRepository(private val context: Context) : AppSource {
     fun openShortcut(app: AppEntry, shortcut: Shortcut, from: Rect?, animation: Bundle?) =
         works { launcherApps.startShortcut(app.packageName, shortcut.id, from, animation, user) }
 
-    /** Android's own page about the app, where it can also be uninstalled. */
+    /** Android's own page about the app, for notifications, storage and permissions. */
     fun openInfo(app: AppEntry) = works { launcherApps.startAppDetailsActivity(app.component, user, null, null) }
+
+    /** Android asks before it removes the app. */
+    fun uninstall(app: AppEntry) = works {
+        context.startActivity(
+            Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 
     /** Android has no official way to do this, so a phone may ignore it. */
     @SuppressLint("WrongConstant", "PrivateApi")
