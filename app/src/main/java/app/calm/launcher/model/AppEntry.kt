@@ -16,6 +16,11 @@ data class AppEntry(
     val id: String = "$packageName/$activityName"
 }
 
+/** Something an app offers to do right away, such as starting a new chat. */
+data class Shortcut(val id: String, val label: String, val icon: ImageBitmap?)
+
+const val SHORTCUT_COUNT = 4
+
 /** Every app with a launcher icon, and which of them opens from the clock. */
 data class InstalledApps(
     val all: List<AppEntry> = emptyList(),

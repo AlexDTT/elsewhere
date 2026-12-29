@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Shapes
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
@@ -61,7 +64,9 @@ import app.calm.launcher.R
 import app.calm.launcher.model.AppEntry
 import app.calm.launcher.model.Background
 import app.calm.launcher.model.HomeLayout
+import app.calm.launcher.model.Shortcut
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 class AppActions(
     /** The second value is where the icon is on screen. */
@@ -71,6 +76,9 @@ class AppActions(
     val remove: (AppEntry) -> Unit,
     /** Browsers stay off the home screen. */
     val canPlace: (AppEntry) -> Boolean,
+    val shortcuts: suspend (AppEntry) -> List<Shortcut>,
+    val openShortcut: (AppEntry, Shortcut, Rect?) -> Unit,
+    val info: (AppEntry) -> Unit,
 )
 
 val Ink = Color(0xFFF2F2F4)
@@ -151,7 +159,7 @@ fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier
         }
     }
 
-/** Tap opens the app. Press and hold shows where it can be placed. */
+/** Tap opens the app. Press and hold shows what else it can do and where it can be placed. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppItem(
@@ -166,6 +174,9 @@ fun AppItem(
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
     val haptics = LocalHapticFeedback.current
+    val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    var shortcuts by remember { mutableStateOf(emptyList<Shortcut>()) }
     Box(
         modifier
             .onGloballyPositioned { bounds = it.boundsInWindow().toAndroidRectF().run { Rect().also(::roundOut) } }
@@ -175,8 +186,10 @@ fun AppItem(
                 indication = null,
                 onClick = { actions.open(app, bounds) },
                 onLongClick = {
-                    if (actions.canPlace(app)) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    focus.clearFocus() // Or the keyboard would come back with the home screen.
+                    scope.launch {
+                        shortcuts = actions.shortcuts(app) // Before the menu opens, so nothing moves under the finger.
                         menuOpen = true
                     }
                 },
@@ -189,9 +202,24 @@ fun AppItem(
                 text = { Text(stringResource(text)) },
                 onClick = { menuOpen = false; action(app) },
             )
-            if (app.id !in layout.grid) Choice(R.string.add_to_home, actions.addToGrid)
-            if (app.id !in layout.dock) Choice(R.string.add_to_dock, actions.addToDock)
-            if (app.id in layout) Choice(R.string.remove, actions.remove)
+            shortcuts.forEach { shortcut ->
+                DropdownMenuItem(
+                    text = { Text(shortcut.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { shortcut.icon?.let { Image(it, contentDescription = null, Modifier.size(28.dp)) } },
+                    onClick = { menuOpen = false; actions.openShortcut(app, shortcut, bounds) },
+                )
+            }
+            if (shortcuts.isNotEmpty()) MenuLine()
+            if (actions.canPlace(app)) {
+                if (app.id !in layout.grid) Choice(R.string.add_to_home, actions.addToGrid)
+                if (app.id !in layout.dock) Choice(R.string.add_to_dock, actions.addToDock)
+                if (app.id in layout) Choice(R.string.remove, actions.remove)
+                MenuLine()
+            }
+            Choice(R.string.app_info, actions.info)
         }
     }
 }
+
+@Composable
+private fun MenuLine() = HorizontalDivider(Modifier.padding(vertical = 4.dp), thickness = 0.5.dp, color = Ink.copy(alpha = 0.18f))

@@ -18,6 +18,8 @@ import app.calm.launcher.model.AppEntry
 import app.calm.launcher.model.Category
 import app.calm.launcher.model.InstalledApps
 import app.calm.launcher.model.Rules
+import app.calm.launcher.model.SHORTCUT_COUNT
+import app.calm.launcher.model.Shortcut
 
 /** Reads and opens the installed apps through Android's launcher API. */
 class AppRepository(private val context: Context) : AppSource {
@@ -68,11 +70,38 @@ class AppRepository(private val context: Context) : AppSource {
     }
 
     /** Opens the app growing out of [from]. Returns false if the app was removed or disabled in the meantime. */
-    fun open(app: AppEntry, from: Rect?, animation: Bundle?): Boolean = try {
-        launcherApps.startMainActivity(ComponentName(app.packageName, app.activityName), user, from, animation)
+    fun open(app: AppEntry, from: Rect?, animation: Bundle?) =
+        works { launcherApps.startMainActivity(app.component, user, from, animation) }
+
+    fun openShortcut(app: AppEntry, shortcut: Shortcut, from: Rect?, animation: Bundle?) =
+        works { launcherApps.startShortcut(app.packageName, shortcut.id, from, animation, user) }
+
+    /** Android's own page about the app, where it can also be uninstalled. */
+    fun openInfo(app: AppEntry) = works { launcherApps.startAppDetailsActivity(app.component, user, null, null) }
+
+    private val AppEntry.component get() = ComponentName(packageName, activityName)
+
+    private fun works(action: () -> Unit) = try {
+        action()
         true
     } catch (_: RuntimeException) {
         false
+    }
+
+    override fun shortcuts(app: AppEntry): List<Shortcut> = try {
+        val query = LauncherApps.ShortcutQuery().setActivity(app.component)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC)
+        val found = if (launcherApps.hasShortcutHostPermission()) launcherApps.getShortcuts(query, user).orEmpty() else emptyList()
+        found.filter { it.isEnabled }
+            .sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank }))
+            .take(SHORTCUT_COUNT)
+            .map {
+                val icon = launcherApps.getShortcutIconDrawable(it, context.resources.displayMetrics.densityDpi)
+                Shortcut(it.id, (it.shortLabel ?: it.longLabel ?: "").toString(), icon?.let { drawable -> renderIcon(drawable, iconSize / 2) })
+            }
+            .filter { it.label.isNotBlank() }
+    } catch (_: RuntimeException) {
+        emptyList() // For example while the phone is still unlocking.
     }
 
     override fun observe(onChange: () -> Unit): () -> Unit {

@@ -8,11 +8,15 @@ import app.calm.launcher.model.InstalledApps
 import app.calm.launcher.model.OpensToday
 import app.calm.launcher.model.Rules
 import app.calm.launcher.model.Setup
+import app.calm.launcher.model.Shortcut
 
 // What the ViewModel needs from the phone. Tests replace these with simple fakes.
 
 interface AppSource {
     fun load(): InstalledApps
+
+    /** What [app] offers to do right away. Android only tells the current home app. */
+    fun shortcuts(app: AppEntry): List<Shortcut>
 
     /** Calls [onChange] when an app is installed, removed or updated. Returns a function that stops it. */
     fun observe(onChange: () -> Unit): () -> Unit

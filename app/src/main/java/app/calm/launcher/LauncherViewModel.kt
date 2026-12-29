@@ -23,6 +23,7 @@ import app.calm.launcher.model.InstalledApps
 import app.calm.launcher.model.OpensToday
 import app.calm.launcher.model.Rules
 import app.calm.launcher.model.Setup
+import app.calm.launcher.model.Shortcut
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -54,6 +55,8 @@ sealed interface Screen {
 /** Things only the activity can do. */
 sealed interface Event {
     data class Open(val app: AppEntry, val from: Rect?) : Event
+    data class OpenShortcut(val app: AppEntry, val shortcut: Shortcut, val from: Rect?) : Event
+    data class Info(val app: AppEntry) : Event
     data class Message(@StringRes val text: Int) : Event
 }
 
@@ -186,6 +189,15 @@ class LauncherViewModel(
             Access.HIDDEN -> showHome()
         }
     }
+
+    /** Distracting apps get none, or they would be a way around the wait. */
+    suspend fun shortcuts(app: AppEntry): List<Shortcut> =
+        if (state.value.group(app) == Group.NORMAL) withContext(io) { appSource.shortcuts(app) } else emptyList()
+
+    fun openShortcut(app: AppEntry, shortcut: Shortcut, from: Rect?) =
+        if (state.value.group(app) == Group.NORMAL) send(Event.OpenShortcut(app, shortcut, from)) else open(app, from)
+
+    fun openInfo(app: AppEntry) = send(Event.Info(app))
 
     /** The wait is over. The app may have become hidden in the meantime. */
     fun openAfterWait(app: AppEntry) {

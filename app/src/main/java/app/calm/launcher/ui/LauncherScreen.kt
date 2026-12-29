@@ -46,6 +46,9 @@ fun LauncherScreen(
         addToDock = viewModel::addToDock,
         remove = viewModel::remove,
         canPlace = state::canPlace,
+        shortcuts = viewModel::shortcuts,
+        openShortcut = viewModel::openShortcut,
+        info = viewModel::openInfo,
     )
     val reveal = rememberReveal()
     // Search lies over the home screen, so both count as one place here.

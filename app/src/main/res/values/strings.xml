@@ -7,6 +7,7 @@
     <string name="add_to_home">Add to home screen</string>
     <string name="add_to_dock">Add to dock</string>
     <string name="remove">Remove from home screen</string>
+    <string name="app_info">App info</string>
     <string name="home_full">The home screen is full. Remove an app first.</string>
     <string name="dock_full">The dock is full. Remove an app first.</string>
     <string name="launcher_settings">Launcher settings</string>

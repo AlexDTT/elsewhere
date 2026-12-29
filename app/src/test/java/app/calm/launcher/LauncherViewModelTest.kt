@@ -19,6 +19,7 @@ import app.calm.launcher.model.InstalledApps
 import app.calm.launcher.model.OpensToday
 import app.calm.launcher.model.Rules
 import app.calm.launcher.model.Setup
+import app.calm.launcher.model.Shortcut
 import app.calm.launcher.model.SetupStep
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +28,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,6 +48,7 @@ class LauncherViewModelTest {
     private var savedIdeas = listOf("", "", "")
     private var savedOpens = OpensToday()
     private var savedSetup: Setup? = null
+    private val newNote = Shortcut("new", "New", null)
     private var appsChanged = {}
     private val events = mutableListOf<Event>()
 
@@ -70,6 +73,7 @@ class LauncherViewModelTest {
     private fun start() = LauncherViewModel(
         object : AppSource {
             override fun load() = installed
+            override fun shortcuts(app: AppEntry) = listOf(newNote)
             override fun observe(onChange: () -> Unit): () -> Unit { appsChanged = onChange; return {} }
         },
         object : LayoutSource {
@@ -345,6 +349,25 @@ class LauncherViewModelTest {
         assertEquals(SetupStep.HOME, savedSetup?.step)
         launcher.setupBack()
         assertEquals(SetupStep.APPS, savedSetup?.step)
+    }
+
+    @Test fun `only apps that open at once have shortcuts`() = runTest(dispatcher) {
+        val launcher = start()
+        assertEquals(listOf(newNote), launcher.shortcuts(notes))
+        assertEquals(listOf(newNote), launcher.shortcuts(phone))
+        for (app in listOf(chat, feed, browser)) assertEquals(emptyList<Shortcut>(), launcher.shortcuts(app))
+        launcher.setHasWindow(false)
+        launcher.confirm(launcher.question().choice)
+        assertEquals(emptyList<Shortcut>(), launcher.shortcuts(feed))
+    }
+
+    @Test fun `a shortcut never skips the wait`() {
+        val launcher = start()
+        launcher.openShortcut(notes, newNote, null)
+        assertEquals(listOf(Event.OpenShortcut(notes, newNote, null)), events)
+        launcher.openShortcut(chat, newNote, null)
+        assertEquals(1, events.size)
+        assertEquals(Screen.Wait(chat), launcher.state.value.screen)
     }
 
     @Test fun `newly installed apps appear`() {

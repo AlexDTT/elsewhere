@@ -12,8 +12,8 @@ android {
         applicationId = "app.calm.launcher"
         minSdk = 30
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.10"
+        versionCode = 18
+        versionName = "0.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

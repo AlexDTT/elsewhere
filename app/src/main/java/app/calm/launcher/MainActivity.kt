@@ -4,6 +4,7 @@ import android.app.ActivityOptions
 import android.app.role.RoleManager
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -92,13 +93,17 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(event: Event) = when (event) {
         is Event.Message -> toast(event.text)
-        is Event.Open -> {
-            val animation = event.from?.let {
-                ActivityOptions.makeScaleUpAnimation(window.decorView, it.left, it.top, it.width(), it.height()).toBundle()
-            }
-            if (!repository.open(event.app, event.from, animation)) toast(R.string.cannot_open)
-            Unit
-        }
+        is Event.Open -> check(repository.open(event.app, event.from, growingFrom(event.from)))
+        is Event.OpenShortcut -> check(repository.openShortcut(event.app, event.shortcut, event.from, growingFrom(event.from)))
+        is Event.Info -> check(repository.openInfo(event.app))
+    }
+
+    private fun check(opened: Boolean) {
+        if (!opened) toast(R.string.cannot_open)
+    }
+
+    private fun growingFrom(place: Rect?) = place?.let {
+        ActivityOptions.makeScaleUpAnimation(window.decorView, it.left, it.top, it.width(), it.height()).toBundle()
     }
 
     private fun toast(@StringRes message: Int) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

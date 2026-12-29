@@ -9,7 +9,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
@@ -36,6 +38,7 @@ import app.calm.launcher.model.Hours
 import app.calm.launcher.model.Rules
 import app.calm.launcher.model.Setup
 import app.calm.launcher.model.SetupStep
+import app.calm.launcher.model.Shortcut
 import app.calm.launcher.ui.AppActions
 import app.calm.launcher.ui.CalmTheme
 import app.calm.launcher.ui.HomeScreen
@@ -70,6 +73,9 @@ class ScreensTest {
         addToDock = { events += "dock ${it.label}" },
         remove = { events += "remove ${it.label}" },
         canPlace = { it.defaultGroup != Group.BROWSER },
+        shortcuts = { if (it.label == "Mail") listOf(Shortcut("new", "New message", null)) else emptyList() },
+        openShortcut = { app, shortcut, _ -> events += "${shortcut.id} ${app.label}" },
+        info = { events += "info ${it.label}" },
     )
 
     private fun showHome(layout: HomeLayout) = rule.setContent {
@@ -227,6 +233,24 @@ class ScreensTest {
         assertEquals(listOf("remove Mail"), events)
     }
 
+    @Test fun holdingAnAppShowsItsShortcuts() {
+        showHome(HomeLayout(grid = listOf(mail.id, maps.id)))
+        rule.onNodeWithText("Mail").performTouchInput { longClick() }
+        rule.onNodeWithText("New message").performClick()
+        rule.onNodeWithText("Maps").performTouchInput { longClick() }
+        rule.onNodeWithText("New message").assertDoesNotExist()
+        rule.onNodeWithText("App info").performClick()
+        assertEquals(listOf("new Mail", "info Maps"), events)
+    }
+
+    @Test fun holdingAnAppInSearchPutsTheKeyboardAway() {
+        showSearch()
+        rule.onNode(hasSetTextAction()).performClick().assertIsFocused()
+        rule.onNodeWithContentDescription("Mail").performTouchInput { longClick() }
+        rule.onNodeWithText("App info").performClick()
+        rule.onNode(hasSetTextAction()).assertIsNotFocused()
+    }
+
     @Test fun searchFiltersAndGoOpensTheFirstResult() {
         showSearch()
         rule.onNode(hasSetTextAction()).performTextInput("map")
@@ -364,9 +388,10 @@ class ScreensTest {
         showSearch()
         rule.onNodeWithContentDescription("Surf").performTouchInput { longClick() }
         rule.onNodeWithText("Add to home screen").assertDoesNotExist()
+        rule.onNodeWithText("App info").performClick()
         rule.onNodeWithContentDescription("Mail").performTouchInput { longClick() }
         rule.onNodeWithText("Add to home screen").performClick()
-        assertEquals(listOf("grid Mail"), events)
+        assertEquals(listOf("info Surf", "grid Mail"), events)
     }
 
     @Test fun settingsOfferHomeAppAtTheTopAndPhotoChoice() {
