@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.alexdtt.elsewhere.data.AppSource
 import io.github.alexdtt.elsewhere.data.BackgroundSource
+import io.github.alexdtt.elsewhere.data.BackupSource
 import io.github.alexdtt.elsewhere.data.LayoutSource
 import io.github.alexdtt.elsewhere.data.PauseSource
 import io.github.alexdtt.elsewhere.data.RulesSource
@@ -22,6 +23,7 @@ import io.github.alexdtt.elsewhere.model.IDEA_LENGTH
 import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
+import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.Shortcut
 import java.text.SimpleDateFormat
@@ -49,6 +51,8 @@ sealed interface Screen {
     data object Leave : Screen
     /** A looser choice, for a time range or for [app]. */
     data class Confirm(val choice: Choice, val app: AppEntry? = null) : Screen
+    /** Replacing the rules with the ones from a file could make them looser. */
+    data class Restore(val saved: SavedSetup) : Screen
     data class Wait(val app: AppEntry, val idea: String? = null) : Screen
 }
 
@@ -60,6 +64,7 @@ sealed interface Event {
     data class Uninstall(val app: AppEntry) : Event
     data object Notifications : Event
     data class Wallpaper(val picture: Uri) : Event
+    data object ChooseHome : Event
     data class Message(@StringRes val text: Int) : Event
 }
 
@@ -109,6 +114,7 @@ class LauncherViewModel(
     private val backgroundSource: BackgroundSource,
     private val pauseSource: PauseSource,
     private val setupSource: SetupSource,
+    private val backupSource: BackupSource,
     private val realTime: () -> Long,
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -261,6 +267,45 @@ class LauncherViewModel(
         val ideas = state.value.ideas.mapIndexed { i, idea -> if (i == index) text.take(IDEA_LENGTH) else idea }
         mutableState.update { it.copy(ideas = ideas) }
         pauseSource.saveIdeas(ideas)
+    }
+
+    fun saveSetup(file: String) {
+        val saved = state.value.run { SavedSetup(layout, rules, ideas) }
+        viewModelScope.launch {
+            val worked = withContext(io) { backupSource.write(file, saved) }
+            send(Event.Message(if (worked) R.string.setup_saved else R.string.cannot_save_file))
+        }
+    }
+
+    /** On a new phone there is nothing to lose yet. Later on it asks first. */
+    fun readSetup(file: String) {
+        viewModelScope.launch {
+            val saved = withContext(io) { backupSource.read(file) }
+            when {
+                saved == null -> send(Event.Message(R.string.cannot_use_file))
+                state.value.setup == null -> show(Screen.Restore(saved))
+                else -> {
+                    replaceWith(saved)
+                    changeSetup { null }
+                    showHome()
+                    send(Event.ChooseHome)
+                }
+            }
+        }
+    }
+
+    fun restore(saved: SavedSetup) {
+        refreshTime()
+        if (state.value.minute in state.value.rules.night) return
+        replaceWith(saved)
+        showHome()
+    }
+
+    private fun replaceWith(saved: SavedSetup) {
+        changeRules(saved.rules)
+        mutableState.update { it.copy(layout = saved.layout, ideas = saved.ideas) }
+        layoutSource.save(saved.layout)
+        pauseSource.saveIdeas(saved.ideas)
     }
 
     fun choosePhoto(uri: Uri) {

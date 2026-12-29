@@ -30,12 +30,14 @@ fun LauncherScreen(
     onChooseLauncher: () -> Unit,
     onLeave: () -> Unit,
     isHomeApp: () -> Boolean,
+    onSaveSetup: () -> Unit,
+    onRestoreSetup: () -> Unit,
 ) = CalmTheme {
     // Kept while a question is on screen, so answering it returns to the same place in the list.
     val settingsList = remember(state.screen == Screen.Home) { LazyListState() }
     BackHandler {
         when (state.screen) {
-            is Screen.Confirm -> viewModel.show(Screen.Settings)
+            is Screen.Confirm, is Screen.Restore -> viewModel.show(Screen.Settings)
             Screen.Setup -> viewModel.setupBack()
             else -> viewModel.showHome() // On the home screen itself, Back does nothing.
         }
@@ -106,6 +108,7 @@ fun LauncherScreen(
                         night = viewModel::setupNight,
                         hides = viewModel::setupHides,
                         idea = viewModel::setIdea,
+                        restore = onRestoreSetup,
                         finish = { chooseHome -> viewModel.finishSetup(); if (chooseHome) onLeave() },
                     ),
                 )
@@ -124,12 +127,19 @@ fun LauncherScreen(
                     onRemovePhoto = viewModel::removePhoto,
                     onWallpaper = viewModel::useAsWallpaper,
                     onChooseLauncher = onChooseLauncher,
+                    onSaveSetup = onSaveSetup,
+                    onRestoreSetup = onRestoreSetup,
                     list = settingsList,
                 )
                 is Screen.Confirm -> ConfirmScreen(
                     screen.choice, screen.app, state.rules, state.minute,
                     onKeep = { viewModel.show(Screen.Settings) },
                     onChange = { viewModel.confirm(screen.choice) },
+                )
+                is Screen.Restore -> RestoreScreen(
+                    state.rules, state.minute,
+                    onKeep = { viewModel.show(Screen.Settings) },
+                    onRestore = { viewModel.restore(screen.saved) },
                 )
                 Screen.Leave -> LeaveScreen(onStay = viewModel::showHome, onLeave = onLeave)
                 is Screen.Wait -> WaitScreen(

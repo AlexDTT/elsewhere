@@ -129,6 +129,8 @@ data class Rules(
 
         fun appKey(packageName: String) = "app:$packageName"
 
+        fun isKnown(key: String) = key in setOf(NIGHT, WINDOW, WINDOW_SWITCH, SETUP) || key.startsWith(appKey(""))
+
         fun defaultGroup(packageName: String, isBrowser: Boolean) = when {
             packageName in setOf("com.instagram.android", "com.snapchat.android") -> Group.MESSAGING
             packageName in setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill") -> Group.SCROLLING

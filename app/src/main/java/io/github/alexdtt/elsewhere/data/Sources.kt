@@ -7,6 +7,7 @@ import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
+import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.Shortcut
 
@@ -43,6 +44,15 @@ interface SetupSource {
     /** Null once the setup is finished. */
     fun load(): Setup?
     fun save(setup: Setup?)
+}
+
+/** Files are given as the addresses Android uses for them. */
+interface BackupSource {
+    /** Returns false if the file can't be written. */
+    fun write(file: String, saved: SavedSetup): Boolean
+
+    /** Null if the file wasn't saved by this launcher. */
+    fun read(file: String): SavedSetup?
 }
 
 interface BackgroundSource {

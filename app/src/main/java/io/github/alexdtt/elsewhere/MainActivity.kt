@@ -16,6 +16,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -28,6 +30,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.alexdtt.elsewhere.data.AppRepository
 import io.github.alexdtt.elsewhere.data.BackgroundStore
+import io.github.alexdtt.elsewhere.data.BackupStore
 import io.github.alexdtt.elsewhere.data.HomeStore
 import io.github.alexdtt.elsewhere.data.PauseStore
 import io.github.alexdtt.elsewhere.data.RealClock
@@ -45,7 +48,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 LauncherViewModel(
                     repository, HomeStore(applicationContext), RulesStore(applicationContext), BackgroundStore(applicationContext),
-                    PauseStore(applicationContext), SetupStore(applicationContext),
+                    PauseStore(applicationContext), SetupStore(applicationContext), BackupStore(applicationContext),
                     realTime = realClock::now,
                 )
             }
@@ -54,6 +57,10 @@ class MainActivity : ComponentActivity() {
 
     /** Android's own photo picker: the launcher only ever sees the one photo that is chosen. */
     private val photoPicker = registerForActivityResult(PickVisualMedia()) { uri -> uri?.let(viewModel::choosePhoto) }
+
+    /** Android's own file screens, for the one file that is picked. */
+    private val savePicker = registerForActivityResult(CreateDocument("application/json")) { uri -> uri?.let { viewModel.saveSetup("$it") } }
+    private val filePicker = registerForActivityResult(OpenDocument()) { uri -> uri?.let { viewModel.readSetup("$it") } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +80,8 @@ class MainActivity : ComponentActivity() {
                 onChooseLauncher = { if (isHomeApp()) viewModel.show(Screen.Leave) else openHomeSettings() },
                 onLeave = ::openHomeSettings,
                 isHomeApp = ::isHomeApp,
+                onSaveSetup = { savePicker.launch("elsewhere-setup.json") },
+                onRestoreSetup = { filePicker.launch(arrayOf("*/*")) },
             )
         }
     }
@@ -99,6 +108,7 @@ class MainActivity : ComponentActivity() {
         is Event.Open -> check(repository.open(event.app, event.from, growingFrom(event.from)))
         is Event.OpenShortcut -> check(repository.openShortcut(event.app, event.shortcut, event.from, growingFrom(event.from)))
         is Event.Wallpaper -> openWallpaper(event.picture)
+        Event.ChooseHome -> if (isHomeApp()) Unit else openHomeSettings()
         is Event.Info -> check(repository.openInfo(event.app))
         is Event.Uninstall -> check(repository.uninstall(event.app))
         Event.Notifications -> repository.openNotifications()

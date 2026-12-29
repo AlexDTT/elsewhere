@@ -101,6 +101,8 @@ fun SettingsScreen(
     onRemovePhoto: () -> Unit,
     onWallpaper: () -> Unit,
     onChooseLauncher: () -> Unit,
+    onSaveSetup: () -> Unit,
+    onRestoreSetup: () -> Unit,
     list: LazyListState = rememberLazyListState(),
 ) {
     val undoNote: @Composable (String) -> Unit = { key ->
@@ -147,6 +149,13 @@ fun SettingsScreen(
                 if (hasPhoto) ActionRow(R.string.remove_photo, onRemovePhoto)
                 Separator()
                 ActionRow(R.string.use_as_wallpaper, onWallpaper)
+            }
+            Heading(R.string.backup)
+            Summary(R.string.backup_summary)
+            Section {
+                ActionRow(R.string.save_setup, onSaveSetup)
+                Separator()
+                ActionRow(R.string.restore_setup, onRestoreSetup)
             }
             Heading(R.string.apps)
         }

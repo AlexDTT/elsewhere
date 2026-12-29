@@ -63,6 +63,8 @@ class SetupActions(
     val night: (Hours) -> Unit,
     val hides: (Boolean) -> Unit,
     val idea: (Int, String) -> Unit,
+    /** Uses a file saved on another phone in place of all this. */
+    val restore: () -> Unit,
     /** True when Android should ask for the home app right after. */
     val finish: (chooseHome: Boolean) -> Unit,
 )
@@ -89,7 +91,10 @@ fun SetupScreen(
         label = "setup",
     ) { step ->
         when (step) {
-            SetupStep.WELCOME -> Page(R.string.setup_welcome, null, R.string.setup_start, actions.next) {
+            SetupStep.WELCOME -> Page(
+                R.string.setup_welcome, null, R.string.setup_start, actions.next,
+                other = { TextButton(actions.restore, Modifier.fillMaxWidth().height(52.dp)) { Text(stringResource(R.string.setup_restore), fontSize = 16.sp) } },
+            ) {
                 Point(R.string.setup_pause, R.string.setup_pause_text)
                 Point(R.string.setup_nights, R.string.setup_nights_text)
                 Point(R.string.setup_private, R.string.setup_private_text)

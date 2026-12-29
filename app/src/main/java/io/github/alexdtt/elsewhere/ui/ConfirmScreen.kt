@@ -40,12 +40,7 @@ fun ConfirmScreen(
     onChange: () -> Unit,
     clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
-    if (minute in rules.night) {
-        val end = LocalContext.current.clock(rules.night.end)
-        return Question(stringResource(R.string.night_title), stringResource(R.string.night_reason, end)) {
-            MainButton(stringResource(R.string.ok), onKeep)
-        }
-    }
+    if (minute in rules.night) return NotAtNight(rules, onKeep)
     val from = describe(choice.from).orEmpty()
     val to = describe(choice.to).orEmpty()
     val change = when {
@@ -54,16 +49,34 @@ fun ConfirmScreen(
         choice.key == Rules.WINDOW_SWITCH -> stringResource(R.string.confirm_window_off)
         else -> stringResource(R.string.confirm_window, from, to)
     }
-    val left = countdown(choice, clock)
-    Question(stringResource(R.string.sure), change) {
-        CountdownText(left, after = "", Modifier.height(100.dp))
-        MainButton(stringResource(if (app == null && choice.key != Rules.WINDOW_SWITCH) R.string.keep_hours else R.string.keep_app), onKeep)
-        Spacer(Modifier.height(8.dp))
-        TextButton(onChange, Modifier.fillMaxWidth().height(52.dp), enabled = left == 0) {
-            Text(stringResource(R.string.change), fontSize = 16.sp)
-        }
+    val keep = if (app == null && choice.key != Rules.WINDOW_SWITCH) R.string.keep_hours else R.string.keep_app
+    AfterWaiting(change, keep, R.string.change, countdown(choice, clock), onKeep, onChange)
+}
+
+/** Asks before a saved file replaces the rules, because it may loosen them. */
+@Composable
+fun RestoreScreen(rules: Rules, minute: Int, onKeep: () -> Unit, onRestore: () -> Unit, clock: () -> Long = SystemClock::elapsedRealtime) =
+    if (minute in rules.night) NotAtNight(rules, onKeep)
+    else AfterWaiting(stringResource(R.string.confirm_restore), R.string.keep_app, R.string.restore, countdown(Unit, clock), onKeep, onRestore)
+
+@Composable
+private fun NotAtNight(rules: Rules, onKeep: () -> Unit) {
+    val end = LocalContext.current.clock(rules.night.end)
+    Question(stringResource(R.string.night_title), stringResource(R.string.night_reason, end)) {
+        MainButton(stringResource(R.string.ok), onKeep)
     }
 }
+
+@Composable
+private fun AfterWaiting(text: String, keep: Int, change: Int, left: Int, onKeep: () -> Unit, onChange: () -> Unit) =
+    Question(stringResource(R.string.sure), text) {
+        CountdownText(left, after = "", Modifier.height(100.dp))
+        MainButton(stringResource(keep), onKeep)
+        Spacer(Modifier.height(8.dp))
+        TextButton(onChange, Modifier.fillMaxWidth().height(52.dp), enabled = left == 0) {
+            Text(stringResource(change), fontSize = 16.sp)
+        }
+    }
 
 /** Asks once more before leaving for another home app, where none of the rules apply. */
 @Composable

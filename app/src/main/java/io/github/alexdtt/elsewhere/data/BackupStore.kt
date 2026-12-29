@@ -1,0 +1,72 @@
+package io.github.alexdtt.elsewhere.data
+
+import android.content.Context
+import androidx.core.net.toUri
+import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.Rules
+import io.github.alexdtt.elsewhere.model.SavedSetup
+import java.io.IOException
+import java.io.InputStream
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** Writes the setup to a file the user picked, and reads it back. Android only gives access to that one file. */
+class BackupStore(private val context: Context) : BackupSource {
+    override fun write(file: String, saved: SavedSetup) = works {
+        val json = JSONObject()
+            .put(FORMAT, 1)
+            .put(DOCK, JSONArray(saved.layout.dock))
+            .put(GRID, JSONArray(saved.layout.grid))
+            .put(RULES, JSONObject(saved.rules.values))
+            .put(IDEAS, JSONArray(saved.ideas))
+        context.contentResolver.openOutputStream(file.toUri(), "wt")?.use { it.write(json.toString(2).toByteArray()) }
+    } != null
+
+    override fun read(file: String): SavedSetup? = works {
+        val bytes = context.contentResolver.openInputStream(file.toUri())?.use {
+            it.readUpTo(MAX_SIZE + 1)
+        }
+        if (bytes == null || bytes.size > MAX_SIZE) return@works null
+        val json = JSONObject(String(bytes))
+        if (json.getInt(FORMAT) != 1) return@works null
+        val rules = json.getJSONObject(RULES)
+        SavedSetup(
+            HomeLayout(json.getJSONArray(DOCK).texts(), json.getJSONArray(GRID).texts()),
+            Rules(rules.keys().asSequence().associateWith(rules::getString)),
+            json.getJSONArray(IDEAS).texts(),
+        ).checked()
+    }
+
+    private fun InputStream.readUpTo(limit: Int): ByteArray {
+        val bytes = ByteArray(limit)
+        var size = 0
+        while (size < limit) {
+            val count = read(bytes, size, limit - size)
+            if (count < 0) break
+            size += count
+        }
+        return bytes.copyOf(size)
+    }
+
+    private fun JSONArray.texts() = List(length(), ::getString)
+
+    private fun <T> works(action: () -> T?): T? = try {
+        action()
+    } catch (_: IOException) {
+        null
+    } catch (_: JSONException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+
+    private companion object {
+        const val FORMAT = "elsewhere"
+        const val DOCK = "dock"
+        const val GRID = "grid"
+        const val RULES = "rules"
+        const val IDEAS = "ideas"
+        const val MAX_SIZE = 200_000
+    }
+}
