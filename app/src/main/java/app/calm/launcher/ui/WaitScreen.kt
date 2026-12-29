@@ -1,6 +1,11 @@
 package app.calm.launcher.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -56,13 +61,7 @@ fun WaitScreen(
             pluralStringResource(R.plurals.opened_today, opensToday, opensToday),
             Modifier.padding(top = 4.dp), color = QuietInk, fontSize = 14.sp, lineHeight = 20.sp,
         )
-        Text(
-            if (left > 0) "$left" else stringResource(R.string.wait_question),
-            Modifier.height(140.dp).padding(top = 40.dp),
-            fontSize = if (left > 0) 64.sp else 22.sp,
-            lineHeight = if (left > 0) 72.sp else 30.sp,
-            fontWeight = FontWeight.Light,
-        )
+        CountdownText(left, stringResource(R.string.wait_question), Modifier.height(140.dp).padding(top = 40.dp))
         if (idea != null) Text(
             idea, Modifier.padding(bottom = 32.dp), color = QuietInk, fontSize = 17.sp, lineHeight = 24.sp, textAlign = TextAlign.Center,
         )
@@ -75,6 +74,20 @@ fun WaitScreen(
             Text(stringResource(R.string.open), fontSize = 16.sp)
         }
     }
+}
+
+/** The seconds left, each fading into the next, and then [after]. */
+@Composable
+fun CountdownText(left: Int, after: String, modifier: Modifier) = AnimatedContent(
+    left, modifier.fillMaxWidth(),
+    transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) using null },
+    contentAlignment = Alignment.TopCenter, label = "countdown",
+) { seconds ->
+    Text(
+        if (seconds > 0) "$seconds" else after,
+        fontSize = if (seconds > 0) 64.sp else 22.sp, lineHeight = if (seconds > 0) 72.sp else 30.sp,
+        fontWeight = FontWeight.Light, textAlign = TextAlign.Center,
+    )
 }
 
 /** Seconds left of the wait. It starts again for another [key], or when the screen was left. */

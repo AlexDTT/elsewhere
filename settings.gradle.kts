@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "calm-launcher"
+rootProject.name = "elsewhere"
 include(":app")

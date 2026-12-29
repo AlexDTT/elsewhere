@@ -1,4 +1,6 @@
-# Calm Launcher
+# Elsewhere
+
+Use your phone less. Be elsewhere.
 
 A quiet home screen for Android. It adds a short pause before the apps you open out of boredom and hides them at night.
 
@@ -68,7 +70,7 @@ It hasn't been measured on older or cheaper phones yet. Battery use hasn't been 
 
 ## What it can't do
 
-Calm Launcher only works when you open apps through it. It can't stop you from:
+Elsewhere only works when you open apps through it. It can't stop you from:
 
 - opening an app from a notification, a link, recent apps or the Play Store
 - staying in an app once it is open
@@ -92,7 +94,7 @@ You need Android 11 or newer. There is no ready-made download yet, so you have t
    adb install -r app/build/outputs/apk/release/app-release.apk
    ```
 
-4. Open Calm Launcher, hold an empty part of the home screen and tap **Choose home app**.
+4. Open Elsewhere, hold an empty part of the home screen and tap **Choose home app**.
 
 The build is signed with your own computer's debug key. A build from another computer won't install over it unless you uninstall first, which erases the launcher's settings.
 
@@ -102,6 +104,7 @@ The build is signed with your own computer's debug key. A build from another com
 |---|---|
 | Open search | Swipe up or down on the home screen, or tap **Search** |
 | Close search | Swipe down from the top of the list |
+| Close a group | Tap an empty spot, or go back |
 | Add, move or remove an app | Hold its icon |
 | Open the settings | Hold an empty part of the home screen |
 | See your alarms | Tap the clock |
@@ -127,4 +130,4 @@ The idea, the planning and the decisions are mine. Claude Opus 5.6 helped write 
 
 Copyright (C) 2026 AlexDTT
 
-Calm Launcher is free software under the [GNU General Public License v3.0](LICENSE). You can use, change and share it. If you share a changed version, you have to share its source code under the same licence. It comes without any warranty.
+Elsewhere is free software under the [GNU General Public License v3.0](LICENSE). You can use, change and share it. If you share a changed version, you have to share its source code under the same licence. It comes without any warranty.

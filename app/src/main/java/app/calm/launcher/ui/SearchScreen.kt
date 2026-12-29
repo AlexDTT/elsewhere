@@ -2,8 +2,16 @@ package app.calm.launcher.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +26,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,7 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,30 +82,51 @@ private val Category.title
 
 /** Apps in groups, or matching apps while typing. The keyboard's Go key opens the first match. */
 @Composable
-fun SearchScreen(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions, onSettings: () -> Unit, onClose: () -> Unit) {
+fun SearchScreen(
+    apps: List<AppEntry>,
+    layout: HomeLayout,
+    actions: AppActions,
+    onSettings: () -> Unit,
+    onClose: () -> Unit,
+    onDrag: Drag = {},
+) {
     var query by remember { mutableStateOf("") }
     var openGroup by remember { mutableStateOf<Category?>(null) }
+    val groupsList = rememberLazyGridState()
+    var area by remember { mutableStateOf(Rect.Zero) }
+    var tile by remember { mutableStateOf(TransformOrigin.Center) }
     val results = remember(apps, query) { searchByLabel(apps, query) { it.label } }
     val groups = remember(apps) { apps.groupBy { it.category }.toSortedMap() }
     BackHandler(enabled = query.isNotEmpty() || openGroup != null) {
         if (query.isNotEmpty()) query = "" else openGroup = null
     }
 
-    Column(Modifier.fillMaxSize().pullDown(onClose).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().pullDown(onDrag, onClose).safeDrawingPadding()) {
         SearchField(query, { query = it }) {
             if (query.isNotBlank()) results.firstOrNull()?.let { actions.open(it, null) }
         }
-        val group = openGroup
-        when {
-            query.isNotBlank() -> AppGrid(results, layout, actions)
-            group != null -> {
+        if (query.isNotBlank()) AppGrid(results, layout, actions)
+        else AnimatedContent(
+            openGroup, Modifier.onGloballyPositioned { area = it.boundsInRoot() },
+            transitionSpec = {
+                // A group grows out of its tile and shrinks back into it.
+                if (targetState != null) (fadeIn(tween(200)) + scaleIn(tween(280), 0.4f, tile)) togetherWith fadeOut(tween(140)) using null
+                else fadeIn(tween(240)) togetherWith (fadeOut(tween(180)) + scaleOut(tween(240), 0.4f, tile)) using null
+            },
+            label = "group",
+        ) { group ->
+            if (group == null) Groups(groups, groupsList, layout, actions, onOpen = { category, at ->
+                if (!area.isEmpty) tile = TransformOrigin((at.x - area.left) / area.width, (at.y - area.top) / area.height)
+                openGroup = category
+            }, onSettings)
+            // Apps take their own taps, so only the empty places close the group.
+            else Column(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
                 Text(
                     stringResource(group.title), Modifier.padding(start = 24.dp, bottom = 8.dp),
                     fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
                 )
                 AppGrid(groups[group].orEmpty(), layout, actions)
             }
-            else -> Groups(groups, layout, actions, onOpen = { openGroup = it }, onSettings)
         }
     }
 }
@@ -125,19 +162,23 @@ private fun AppGrid(apps: List<AppEntry>, layout: HomeLayout, actions: AppAction
 @Composable
 private fun Groups(
     groups: Map<Category, List<AppEntry>>,
+    list: LazyGridState,
     layout: HomeLayout,
     actions: AppActions,
-    onOpen: (Category) -> Unit,
+    /** The second value is the middle of the group's tile on screen. */
+    onOpen: (Category, Offset) -> Unit,
     onSettings: () -> Unit,
 ) = LazyVerticalGrid(
-    GridCells.Fixed(2), Modifier.fillMaxSize(),
+    GridCells.Fixed(2), Modifier.fillMaxSize(), list,
     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(20.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     items(groups.keys.toList(), key = { it.name }) { category ->
+        var middle by remember { mutableStateOf(Offset.Zero) }
         Column(
-            Modifier.clickable(interactionSource = null, indication = null) { onOpen(category) },
+            Modifier.onGloballyPositioned { middle = it.boundsInRoot().center }
+                .clickable(interactionSource = null, indication = null) { onOpen(category, middle) },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             GroupTile(groups.getValue(category), layout, actions)

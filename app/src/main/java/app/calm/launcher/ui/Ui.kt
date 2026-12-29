@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toAndroidRectF
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -96,21 +95,21 @@ fun CalmTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** The photo behind the home screen, or its blurred and darker version behind the other screens. */
+/**
+ * The photo behind the home screen. With [blur] going from 0 to 1 it turns into the blurred and darker version
+ * behind the other screens. Only drawing reads [blur], so nothing else is redone while it changes.
+ */
 @Composable
-fun Backdrop(background: Background?, blurred: Boolean, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        if (background != null) {
-            Image(
-                if (blurred) background.blurred else background.photo,
-                contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
-                filterQuality = if (blurred) FilterQuality.High else FilterQuality.Low,
-            )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (blurred) 0.65f else 0.15f)))
-        }
-        content()
-    }
-}
+fun Backdrop(background: Background?, blur: () -> Float, content: @Composable () -> Unit) = Box(
+    Modifier.fillMaxSize().drawBehind {
+        if (background == null) return@drawBehind
+        val amount = blur()
+        val whole = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        if (amount < 1f) drawImage(background.photo, dstSize = whole, filterQuality = FilterQuality.Low)
+        if (amount > 0f) drawImage(background.blurred, dstSize = whole, alpha = amount, filterQuality = FilterQuality.High)
+        drawRect(Color.Black, alpha = 0.15f + 0.5f * amount)
+    },
+) { content() }
 
 /** A see-through panel that blurs the photo behind it. Plain grey without a photo. */
 fun Modifier.frosted(background: Background?, shape: Shape): Modifier = composed {

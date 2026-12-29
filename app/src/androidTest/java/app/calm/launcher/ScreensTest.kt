@@ -1,7 +1,12 @@
 package app.calm.launcher
 
 import android.text.format.DateFormat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -28,6 +33,8 @@ import app.calm.launcher.model.Rules
 import app.calm.launcher.ui.AppActions
 import app.calm.launcher.ui.CalmTheme
 import app.calm.launcher.ui.HomeScreen
+import app.calm.launcher.ui.HomeWithSearch
+import app.calm.launcher.ui.rememberReveal
 import app.calm.launcher.ui.SearchScreen
 import app.calm.launcher.ui.ConfirmScreen
 import app.calm.launcher.ui.LeaveScreen
@@ -164,6 +171,19 @@ class ScreensTest {
         rule.onNodeWithText("Choose home app").assertDoesNotExist()
     }
 
+    @Test fun anEmptySpotInAGroupClosesIt() {
+        showSearch((1..6).map { fakeApp("Tool$it").copy(category = Category.TOOLS) })
+        rule.onNodeWithText("Tools").performClick()
+        rule.onNodeWithText("Tool6").performClick()
+        assertEquals(listOf("open Tool6"), events)
+        rule.onNodeWithText("Tool6").assertIsDisplayed()
+        rule.onRoot().performTouchInput { click(Offset(centerX, height * 0.8f)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Tool6").assertDoesNotExist()
+        rule.onNodeWithText("Tools").assertIsDisplayed()
+        assertEquals(listOf("open Tool6"), events)
+    }
+
     @Test fun pullingSearchDownClosesItOnlyFromTheTop() {
         // Enough apps in different groups to make the list scroll.
         showSearch(Category.entries.map { fakeApp("App$it").copy(category = it) })
@@ -183,6 +203,77 @@ class ScreensTest {
         showSearch()
         rule.onNode(hasSetTextAction()).performTouchInput { swipeDown(startY = centerY, endY = centerY + 600f) }
         assertEquals(listOf("close"), events)
+    }
+
+    /** The home screen with search over it, as in the app. */
+    private fun showBoth() {
+        var searching by mutableStateOf(false)
+        rule.setContent {
+            CalmTheme {
+                HomeWithSearch(
+                    rememberReveal(), searching,
+                    home = { drag -> HomeScreen(apps, HomeLayout(listOf(maps.id)), actions, 0, null, { searching = true; events += "search" }, {}, {}, drag) },
+                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, {}, { searching = false; events += "close" }, drag) },
+                )
+            }
+        }
+    }
+
+    @Test fun searchFollowsTheFingerAndGoesBackIfItReturns() {
+        showBoth()
+        rule.onNode(hasSetTextAction()).assertDoesNotExist()
+        rule.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -40f)) }
+            repeat(10) { moveBy(Offset(0f, 40f)) }
+            up()
+        }
+        rule.waitForIdle()
+        assertTrue(events.isEmpty())
+        rule.onNodeWithContentDescription("Maps").performClick()
+        assertEquals(listOf("open Maps"), events)
+    }
+
+    @Test fun searchOpensAndClosesOverTheHomeScreen() {
+        showBoth()
+        rule.onRoot().performTouchInput { swipeUp(height * 0.7f, height * 0.4f) }
+        rule.onNode(hasSetTextAction()).assertIsDisplayed()
+        // A pull that goes back up again leaves search open.
+        rule.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 40f)) }
+            repeat(10) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("search"), events)
+        rule.onRoot().performTouchInput { swipeDown(height * 0.4f, height * 0.7f) }
+        rule.waitForIdle()
+        assertEquals(listOf("search", "close"), events)
+        rule.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test fun searchMovesTheWayTheFingerDoes() {
+        showBoth()
+        fun top() = rule.onNode(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        rule.onRoot().performTouchInput { swipeUp(height * 0.7f, height * 0.4f) }
+        rule.waitForIdle()
+        val open = top()
+        rule.onRoot().performTouchInput { down(center); repeat(5) { moveBy(Offset(0f, 40f)) } }
+        rule.waitForIdle()
+        assertTrue("Search went up while the finger went down", top() > open)
+        rule.onRoot().performTouchInput { up() }
+    }
+
+    @Test fun aTapWhileSearchClosesReachesTheHomeScreen() {
+        showBoth()
+        rule.onRoot().performTouchInput { swipeUp(height * 0.7f, height * 0.4f) }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { swipeDown(height * 0.4f, height * 0.7f) }
+        rule.mainClock.advanceTimeBy(48)
+        rule.onNodeWithContentDescription("Maps").performClick()
+        assertEquals(listOf("search", "close", "open Maps"), events)
     }
 
     @Test fun ideasCanBeWritten() {
@@ -252,7 +343,7 @@ class ScreensTest {
     @Test fun leavingTheLauncherAsksFirst() {
         rule.setContent { CalmTheme { LeaveScreen({ events += "stay" }, { events += "leave" }) } }
         rule.onNodeWithText("Are you sure?").assertIsDisplayed()
-        rule.onNodeWithText("Keep Calm Launcher").performClick()
+        rule.onNodeWithText("Keep Elsewhere").performClick()
         rule.onNodeWithText("Choose another home app").performClick()
         assertEquals(listOf("stay", "leave"), events)
     }

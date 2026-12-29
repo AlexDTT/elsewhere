@@ -55,10 +55,7 @@ fun ConfirmScreen(
     }
     val left = countdown(choice, clock)
     Question(stringResource(R.string.sure), change) {
-        Text(
-            if (left > 0) "$left" else "", Modifier.height(100.dp),
-            fontSize = 64.sp, lineHeight = 72.sp, fontWeight = FontWeight.Light,
-        )
+        CountdownText(left, after = "", Modifier.height(100.dp))
         MainButton(stringResource(if (app == null) R.string.keep_hours else R.string.keep_app), onKeep)
         Spacer(Modifier.height(8.dp))
         TextButton(onChange, Modifier.fillMaxWidth().height(52.dp), enabled = left == 0) {

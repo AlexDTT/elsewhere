@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Calm Launcher</string>
+    <string name="app_name">Elsewhere</string>
     <string name="choose_launcher">Choose home app</string>
     <string name="cannot_open">This app can\'t be opened</string>
     <string name="search">Search</string>
@@ -34,8 +34,8 @@
     <string name="night_title">Not during night hours</string>
     <string name="night_reason">You can change this after %1$s.</string>
     <string name="ok">OK</string>
-    <string name="leave_reason">Your wait times and hidden apps only work in Calm Launcher. We ask only so that your old home screen doesn\'t become an easy way back to the habits you\'re trying to leave.</string>
-    <string name="leave_stay">Keep Calm Launcher</string>
+    <string name="leave_reason">Your wait times and hidden apps only work in Elsewhere. We ask only so that your old home screen doesn\'t become an easy way back to the habits you\'re trying to leave.</string>
+    <string name="leave_stay">Keep Elsewhere</string>
     <string name="leave_go">Choose another home app</string>
     <string name="group_normal">Always available</string>
     <string name="group_normal_summary">No wait, never hidden</string>

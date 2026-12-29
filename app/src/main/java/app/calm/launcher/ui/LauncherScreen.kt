@@ -2,6 +2,7 @@ package app.calm.launcher.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,10 +10,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import app.calm.launcher.LauncherState
 import app.calm.launcher.LauncherViewModel
 import app.calm.launcher.Screen
+import kotlin.math.max
+import kotlinx.coroutines.delay
 
 /** Shows the current screen and passes what the user does on to the ViewModel. */
 @Composable
@@ -33,25 +38,47 @@ fun LauncherScreen(
         remove = viewModel::remove,
         canPlace = state::canPlace,
     )
-    Backdrop(state.background, blurred = state.screen != Screen.Home) {
+    val reveal = rememberReveal()
+    // Search lies over the home screen, so both count as one place here.
+    val place = if (state.screen == Screen.Search) Screen.Home else state.screen
+    val covered by animateFloatAsState(if (place == Screen.Home) 0f else 1f, tween(260), label = "blur")
+    // Coming back from another screen shows the home screen, not the search it may have been opened from.
+    LaunchedEffect(place) {
+        if (state.screen == Screen.Search) return@LaunchedEffect
+        if (place != Screen.Home) delay(300) // Until the other screen covers it.
+        reveal.jump(0f)
+    }
+    Backdrop(state.background, blur = { max(reveal.progress, covered) }) {
         AnimatedContent(
-            state.screen,
+            place,
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.96f)) togetherWith fadeOut(tween(120))
+                val time = if (targetState is Screen.Wait) 420 else 240 // The wait arrives calmly.
+                (fadeIn(tween(time)) + scaleIn(tween(time), initialScale = 0.96f)) togetherWith fadeOut(tween(140))
             },
             label = "screen",
         ) { screen ->
             when (screen) {
-                Screen.Home -> HomeScreen(
-                    state.placeable, state.layout, actions, state.now, state.background,
-                    onSearch = { viewModel.show(Screen.Search) },
-                    onSettings = { viewModel.show(Screen.Settings) },
-                    onClock = viewModel::openClock,
-                )
-                Screen.Search -> SearchScreen(
-                    state.available, state.layout, actions,
-                    onSettings = { viewModel.show(Screen.Settings) },
-                    onClose = viewModel::showHome,
+                Screen.Home, Screen.Search -> HomeWithSearch(
+                    reveal,
+                    // While another screen comes in, whatever was here stays as it is.
+                    searching = if (place == Screen.Home) state.screen == Screen.Search else reveal.progress > 0.5f,
+                    home = { onDrag ->
+                        HomeScreen(
+                            state.placeable, state.layout, actions, state.now, state.background,
+                            onSearch = { viewModel.show(Screen.Search) },
+                            onSettings = { viewModel.show(Screen.Settings) },
+                            onClock = viewModel::openClock,
+                            onDrag = onDrag,
+                        )
+                    },
+                    search = { onDrag ->
+                        SearchScreen(
+                            state.available, state.layout, actions,
+                            onSettings = { viewModel.show(Screen.Settings) },
+                            onClose = viewModel::showHome,
+                            onDrag = onDrag,
+                        )
+                    },
                 )
                 Screen.Settings -> SettingsScreen(
                     state.adjustable, state.rules, state::group,
