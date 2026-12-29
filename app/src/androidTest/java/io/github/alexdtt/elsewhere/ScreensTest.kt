@@ -5,20 +5,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.test.espresso.Espresso
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Choice
@@ -41,20 +44,20 @@ import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Shortcut
 import io.github.alexdtt.elsewhere.ui.AppActions
 import io.github.alexdtt.elsewhere.ui.CalmTheme
+import io.github.alexdtt.elsewhere.ui.ConfirmScreen
 import io.github.alexdtt.elsewhere.ui.HomeScreen
 import io.github.alexdtt.elsewhere.ui.HomeWithSearch
-import io.github.alexdtt.elsewhere.ui.rememberReveal
-import io.github.alexdtt.elsewhere.ui.SearchScreen
-import io.github.alexdtt.elsewhere.ui.ConfirmScreen
 import io.github.alexdtt.elsewhere.ui.LeaveScreen
+import io.github.alexdtt.elsewhere.ui.RestoreScreen
+import io.github.alexdtt.elsewhere.ui.SearchScreen
 import io.github.alexdtt.elsewhere.ui.SettingsScreen
 import io.github.alexdtt.elsewhere.ui.SetupActions
 import io.github.alexdtt.elsewhere.ui.SetupScreen
 import io.github.alexdtt.elsewhere.ui.WaitScreen
+import io.github.alexdtt.elsewhere.ui.rememberReveal
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import androidx.test.espresso.Espresso
 import org.junit.Rule
 import org.junit.Test
 
@@ -66,6 +69,7 @@ class ScreensTest {
     private val maps = fakeApp("Maps")
     private val mail = fakeApp("Mail")
     private val browser = fakeApp("Surf", Group.BROWSER)
+    private val notes = fakeApp("Notes").copy(canUninstall = true)
     private val apps = listOf(mail, maps, browser)
     private val actions = AppActions(
         open = { app, _ -> events += "open ${app.label}" },
@@ -76,16 +80,59 @@ class ScreensTest {
         shortcuts = { if (it.label == "Mail") listOf(Shortcut("new", "New message", null)) else emptyList() },
         openShortcut = { app, shortcut, _ -> events += "${shortcut.id} ${app.label}" },
         info = { events += "info ${it.label}" },
+        uninstall = { events += "uninstall ${it.label}" },
+        move = { app, inDock, before -> events += "move ${app.label} ${if (inDock) "dock" else "grid"} ${before?.substringBefore("/")}" },
     )
 
     private fun showHome(layout: HomeLayout) = rule.setContent {
         CalmTheme {
             HomeScreen(
-                apps, layout, actions, now = 0, background = null,
+                apps + notes, layout, actions, now = 0, background = null,
                 onSearch = { events += "search" }, onSettings = { events += "settings" },
-                onClock = { events += "clock" },
+                onClock = { events += "clock" }, onNotifications = { events += "notifications" },
             )
         }
+    }
+
+    /** Holds an icon until its menu would open, and then carries it to [to]. */
+    private fun carry(from: SemanticsNodeInteraction, to: Offset, slowly: Int = 12) {
+        val start = from.fetchSemanticsNode().boundsInRoot.center
+        rule.onRoot().performTouchInput {
+            down(start)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(slowly) { moveTo(start + (to - start) * ((it + 1f) / slowly)) }
+            up()
+        }
+        rule.waitForIdle()
+    }
+
+    @Test fun iconsCanBeCarriedToAnotherPlace() {
+        showHome(HomeLayout(dock = listOf(maps.id), grid = listOf(mail.id, notes.id)))
+        val notesAt = rule.onNodeWithText("Notes").fetchSemanticsNode().boundsInRoot.center
+        carry(rule.onNodeWithText("Mail"), notesAt)
+        val dock = rule.onNodeWithContentDescription("Maps").fetchSemanticsNode().boundsInRoot
+        carry(rule.onNodeWithText("Mail"), Offset(dock.left - 60f, dock.center.y))
+        carry(rule.onNodeWithContentDescription("Maps"), notesAt)
+        assertEquals(listOf("move Mail grid null", "move Mail dock ${maps.packageName}", "move Maps grid ${notes.packageName}"), events)
+        rule.onNodeWithText("App info").assertDoesNotExist()
+    }
+
+    @Test fun anIconInHandDoesNotSwipeOrOpenAnything() {
+        showHome(HomeLayout(dock = listOf(maps.id)))
+        carry(rule.onNodeWithContentDescription("Maps"), Offset(400f, 700f))
+        assertEquals(listOf("move Maps grid null"), events)
+        rule.onNodeWithContentDescription("Maps").performClick() // Afterwards everything works as before.
+        assertEquals("open Maps", events.last())
+    }
+
+    @Test fun onlyAppsThatCanGoOfferUninstall() {
+        showHome(HomeLayout(grid = listOf(mail.id, notes.id)))
+        rule.onNodeWithText("Mail").performTouchInput { longClick() }
+        rule.onNodeWithText("Uninstall").assertDoesNotExist()
+        Espresso.pressBack()
+        rule.onNodeWithText("Notes").performTouchInput { longClick() }
+        rule.onNodeWithText("Uninstall").performClick()
+        assertEquals(listOf("uninstall Notes"), events)
     }
 
     private fun showSetup(start: SetupStep, isHome: Boolean = false): () -> Setup {
@@ -95,8 +142,8 @@ class ScreensTest {
                 SetupScreen(setup, apps, listOf("", "", ""), { isHome }, SetupActions(
                     next = { setup = setup.next(apps) },
                     select = { app, on -> setup = setup.select(app, on) },
-                    group = { app, group -> setup = setup.with(app, group) }, window = {},
-                    night = {}, hides = { setup = setup.copy(hidesAtNight = it) }, idea = { _, text -> events += text },
+                    group = { app, group -> setup = setup.with(app, group) },
+                    night = {}, hides = { setup = setup.copy(hidesAtNight = it) }, idea = { _, text -> events += text }, restore = { events += "restore" },
                     finish = { events += "finish $it" },
                 ))
             }
@@ -118,10 +165,10 @@ class ScreensTest {
         rule.onNodeWithText("Distracting", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("Maps").performClick()
         rule.onNodeWithText("Distracting", useUnmergedTree = true).performClick()
-        rule.onNodeWithText("Hidden except during scrolling time").performClick()
+        rule.onNodeWithText("Same as Distracting", substring = true).performClick()
         assertEquals(Group.SCROLLING, setup().group(maps))
         rule.onNodeWithText("Continue").performClick()
-        rule.onNodeWithText("Scrolling time").assertIsDisplayed()
+        rule.onAllNodesWithText("From").assertCountEquals(1) // Scrolling time is only in the settings.
     }
 
     @Test fun setupIdeasAreOptional() {
@@ -129,6 +176,49 @@ class ScreensTest {
         rule.onNodeWithText("Optional", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Skip").performClick()
         assertEquals(SetupStep.TRY, setup().step)
+    }
+
+    @Test fun theSetupCanBeSavedAndRestored() {
+        showSettings(Rules())
+        rule.onNodeWithText("Save to a file").performScrollTo().performClick()
+        rule.onNodeWithText("Restore from a file").performScrollTo().performClick()
+        assertEquals(listOf("save", "restore"), events)
+    }
+
+    @Test fun aNewPhoneCanStartFromASavedSetup() {
+        showSetup(SetupStep.WELCOME)
+        rule.onNodeWithText("Use a saved setup").performClick()
+        assertEquals(listOf("restore"), events)
+    }
+
+    @Test fun restoringAsksFirstAndNeverAtNight() {
+        rule.mainClock.autoAdvance = false
+        var minute by mutableStateOf(12 * 60)
+        rule.setContent { CalmTheme { RestoreScreen(Rules(), minute, { events += "keep" }, { events += "restore" }, clock = { rule.mainClock.currentTime }) } }
+        rule.onNodeWithText("Restore").assertIsNotEnabled()
+        rule.mainClock.advanceTimeBy(10_500)
+        rule.onNodeWithText("Restore").assertIsEnabled().performClick()
+        assertEquals(listOf("restore"), events)
+        minute = 23 * 60
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Restore").assertDoesNotExist()
+        rule.onNodeWithText("Not during night hours").assertIsDisplayed()
+    }
+
+    @Test fun iconsCanBeMovedWithoutDragging() {
+        showHome(HomeLayout(grid = listOf(mail.id, notes.id)))
+        fun actions(name: String) = rule.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move later"), actions("Mail").map { it.label })
+        actions("Mail").single().let { rule.runOnIdle { it.action() } }
+        assertEquals(listOf("Move earlier"), actions("Notes").map { it.label })
+        actions("Notes").single().let { rule.runOnIdle { it.action() } }
+        assertEquals(listOf("move Mail grid null", "move Notes grid test.mail"), events)
+    }
+
+    @Test fun theBackgroundCanBecomeTheWallpaper() {
+        showSettings(Rules())
+        rule.onNodeWithText("Also use as phone wallpaper").performScrollTo().performClick()
+        assertEquals(listOf("wallpaper"), events)
     }
 
     @Test fun scrollingTimeCanBeSwitchedOff() {
@@ -166,7 +256,8 @@ class ScreensTest {
             SettingsScreen(
                 apps, rules, { it.defaultGroup }, {}, {}, { events += "window $it" }, { app, group -> events += "${app.label} $group" },
                 now = System.currentTimeMillis(), realNow = 0, onUndo = { events += "undo $it" },
-                listOf("", "Read", ""), { index, text -> events += "idea $index $text" }, hasPhoto = false, { events += "photo" }, {}, { events += "home app" },
+                listOf("", "Read", ""), { index, text -> events += "idea $index $text" }, hasPhoto = false, { events += "photo" }, {}, { events += "wallpaper" }, { events += "home app" },
+                onSaveSetup = { events += "save" }, onRestoreSetup = { events += "restore" }, onPage = { events += it },
             )
         }
     }
@@ -210,7 +301,7 @@ class ScreensTest {
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.7f) }
         rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
         rule.onRoot().performTouchInput { longClick(center) }
-        assertEquals(listOf("search", "search", "settings"), events)
+        assertEquals(listOf("notifications", "search", "settings"), events)
     }
 
     @Test fun swipingUpFromTheDockOpensSearchAndNotTheApp() {
@@ -314,7 +405,7 @@ class ScreensTest {
             CalmTheme {
                 HomeWithSearch(
                     rememberReveal(), searching,
-                    home = { drag -> HomeScreen(apps, HomeLayout(listOf(maps.id)), actions, 0, null, { searching = true; events += "search" }, {}, {}, drag) },
+                    home = { drag -> HomeScreen(apps, HomeLayout(listOf(maps.id)), actions, 0, null, { searching = true; events += "search" }, {}, {}, onDrag = drag) },
                     search = { drag -> SearchScreen(apps, HomeLayout(), actions, {}, { searching = false; events += "close" }, drag) },
                 )
             }
@@ -353,6 +444,16 @@ class ScreensTest {
         rule.waitForIdle()
         assertEquals(listOf("search", "close"), events)
         rule.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test fun pullingDownOnTheHomeScreenDoesNotShowSearch() {
+        showBoth()
+        rule.onRoot().performTouchInput { down(center); repeat(10) { moveBy(Offset(0f, 40f)) } }
+        rule.waitForIdle()
+        rule.onNode(hasSetTextAction(), useUnmergedTree = true).assertDoesNotExist()
+        rule.onRoot().performTouchInput { up() }
+        rule.waitForIdle()
+        assertTrue(events.isEmpty())
     }
 
     @Test fun searchMovesTheWayTheFingerDoes() {
