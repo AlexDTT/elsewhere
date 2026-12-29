@@ -118,20 +118,26 @@ If an app, a game or gambling is causing real trouble in your life, please talk 
 
 ## Install
 
-You need Android 11 or newer. There is no ready-made download yet, so you have to build it.
+You need Android 11 or newer.
 
-1. Install JDK 17 or newer and the Android SDK with platform 36.
-2. Turn on USB debugging on your phone and connect it.
-3. Run:
+1. On your phone, download `elsewhere-0.14.1.apk` from the [latest release](https://github.com/AlexDTT/elsewhere/releases/latest).
+2. Open the file. Android may ask you to allow your browser to install apps. You can turn that off again afterwards.
+3. Open Elsewhere and follow the short setup. It asks which apps distract you, lets you label each one and ends by making Elsewhere your home app.
 
-   ```bash
-   ./gradlew assembleRelease
-   adb install -r app/build/outputs/apk/release/app-release.apk
-   ```
+Elsewhere has no internet permission, so it can't update itself. New versions appear on the same page and install over the old one without losing your settings.
 
-4. Open Elsewhere and follow the short setup. It asks which apps distract you, lets you label each one and ends by making Elsewhere your home app.
+To go back, choose your old home screen in Android's settings and uninstall Elsewhere.
 
-Your build is signed with your computer's debug key, unless you make your own key with `scripts/create-key.sh`. A build signed with another key won't install over it, so you would have to uninstall first. That erases the launcher's settings, so save your setup to a file before you do.
+### Build it yourself
+
+You need JDK 17 or newer and the Android SDK with platform 36. Turn on USB debugging, connect your phone and run:
+
+```bash
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Your build is signed with your computer's debug key, unless you make your own key with `scripts/create-key.sh`. It won't install over the downloaded version, or the other way around, so you would have to uninstall first. That erases the launcher's settings, so save your setup to a file before you do.
 
 ## Using it
 
