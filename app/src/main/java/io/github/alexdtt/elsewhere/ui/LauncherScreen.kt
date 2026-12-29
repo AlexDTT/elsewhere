@@ -102,7 +102,6 @@ fun LauncherScreen(
                         group = viewModel::setupGroup,
                         night = viewModel::setupNight,
                         hides = viewModel::setupHides,
-                        window = viewModel::setupWindow,
                         idea = viewModel::setIdea,
                         finish = { chooseHome -> viewModel.finishSetup(); if (chooseHome) onLeave() },
                     ),

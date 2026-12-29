@@ -160,8 +160,6 @@ class LauncherViewModel(
 
     fun setupGroup(app: AppEntry, group: Group) = changeSetup { with(app, group) }
 
-    fun setupWindow(hours: Hours) = changeSetup { copy(window = hours) }
-
     fun setupNight(hours: Hours) = changeSetup { copy(night = hours) }
 
     fun setupHides(atNight: Boolean) = changeSetup { copy(hidesAtNight = atNight) }

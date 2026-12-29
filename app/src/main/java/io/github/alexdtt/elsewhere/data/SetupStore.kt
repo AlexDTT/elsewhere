@@ -22,7 +22,6 @@ class SetupStore(private val context: Context) : SetupSource {
             }.toMap(),
             prefs.getString(NIGHT, null)?.let(Hours::parse) ?: Setup().night,
             prefs.getBoolean(HIDES, true),
-            prefs.getString(WINDOW, null)?.let(Hours::parse) ?: Setup().window,
         )
     }
 
@@ -32,7 +31,6 @@ class SetupStore(private val context: Context) : SetupSource {
         if (setup == null) return@edit
         putString(NIGHT, setup.night.toString())
         putBoolean(HIDES, setup.hidesAtNight)
-        putString(WINDOW, setup.window.toString())
         setup.changed.forEach { (name, group) -> putString(APP + name, group.name) }
     }
 
@@ -41,7 +39,6 @@ class SetupStore(private val context: Context) : SetupSource {
         const val DONE = "DONE"
         const val NIGHT = "night"
         const val HIDES = "hides"
-        const val WINDOW = "window"
         const val APP = "app:"
     }
 }

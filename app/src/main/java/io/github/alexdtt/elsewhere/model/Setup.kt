@@ -10,7 +10,6 @@ data class Setup(
     val changed: Map<String, Group> = emptyMap(),
     val night: Hours = Rules().night,
     val hidesAtNight: Boolean = true,
-    val window: Hours = Rules().window,
 ) {
     fun group(app: AppEntry) = changed[app.packageName] ?: suggested(app)
 
@@ -22,9 +21,6 @@ data class Setup(
     fun select(app: AppEntry, selected: Boolean) = with(
         app, if (!selected) Group.NORMAL else suggested(app).takeIf { it != Group.NORMAL } ?: Group.MESSAGING,
     )
-
-    /** Choosing the scrolling group for an app is what turns scrolling time on. */
-    fun hasWindow(apps: List<AppEntry>) = apps.any { group(it) == Group.SCROLLING }
 
     /** Without distracting apps there is nothing to hide or to wait for. An empty list only means it is still loading. */
     fun steps(apps: List<AppEntry>) =
@@ -40,8 +36,7 @@ data class Setup(
         val groups = apps.filter { group(it) != suggested(it) }.associate { Rules.appKey(it.packageName) to group(it).name }
         return Rules(suggestions.values + groups + mapOf(
             Rules.NIGHT to hours.toString(),
-            Rules.WINDOW to window.toString(),
-            Rules.WINDOW_SWITCH to if (hasWindow(apps)) Rules.ON else Rules.OFF,
+            Rules.WINDOW_SWITCH to Rules.OFF, // It can be turned on in the settings.
         ))
     }
 

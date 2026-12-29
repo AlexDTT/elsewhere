@@ -62,7 +62,6 @@ class SetupActions(
     val group: (AppEntry, Group) -> Unit,
     val night: (Hours) -> Unit,
     val hides: (Boolean) -> Unit,
-    val window: (Hours) -> Unit,
     val idea: (Int, String) -> Unit,
     /** True when Android should ask for the home app right after. */
     val finish: (chooseHome: Boolean) -> Unit,
@@ -101,7 +100,7 @@ fun SetupScreen(
                 enabled = apps.isNotEmpty(), scrolls = false,
             ) { AppChoice(setup, apps, actions) }
             SetupStep.NIGHT -> Page(R.string.setup_nights, R.string.setup_night_text, R.string.setup_continue, actions.next) {
-                NightChoice(setup, setup.hasWindow(apps), actions)
+                NightChoice(setup, actions)
             }
             SetupStep.IDEAS -> Page(
                 R.string.setup_ideas, R.string.setup_ideas_text,
@@ -226,22 +225,17 @@ private fun GroupLabel(group: Group, onGroup: (Group) -> Unit) {
             Text(stringResource(group.title), color = QuietInk, fontSize = 14.sp)
             Text("▾", Modifier.padding(start = 4.dp).clearAndSetSemantics {}, color = QuietInk, fontSize = 14.sp)
         }
-        GroupMenu(menuOpen, hasWindow = true, { menuOpen = false }, onGroup)
+        GroupMenu(menuOpen, hasWindow = false, { menuOpen = false }, onGroup)
     }
 }
 
 @Composable
-private fun NightChoice(setup: Setup, hasWindow: Boolean, actions: SetupActions) {
+private fun NightChoice(setup: Setup, actions: SetupActions) {
     Section(Modifier) {
         ToggleRow(R.string.setup_hide, setup.hidesAtNight, actions.hides)
         if (setup.hidesAtNight) {
             Separator()
             HoursRows(setup.night, actions.night)
         }
-    }
-    if (hasWindow) {
-        Text(stringResource(R.string.window), Modifier.padding(top = 28.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        Text(stringResource(R.string.setup_window), Modifier.padding(top = 4.dp, bottom = 12.dp), color = QuietInk, fontSize = 15.sp, lineHeight = 22.sp)
-        Section(Modifier) { HoursRows(setup.window, actions.window) }
     }
 }

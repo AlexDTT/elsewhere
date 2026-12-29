@@ -53,7 +53,7 @@
     <string name="group_messaging_summary">10-second wait, hidden at night</string>
     <string name="group_scrolling">Scrolling</string>
     <string name="group_scrolling_summary">Hidden except during scrolling time</string>
-    <string name="group_scrolling_off">Same as Distracting while scrolling time is off</string>
+    <string name="group_scrolling_off">Same as Distracting, until you turn on scrolling time in the settings</string>
     <string name="group_browser">Browser</string>
     <string name="group_browser_summary">Search only, 10-second wait, hidden at night</string>
     <string name="background">Background</string>
@@ -91,7 +91,6 @@
     <string name="setup_night_text">The apps you chose are hidden during these hours. Their notifications still arrive.</string>
     <string name="setup_hide">Hide them at night</string>
     <string name="setup_ideas">What would you rather do?</string>
-    <string name="setup_window">The only time your scrolling apps appear.</string>
     <string name="setup_ideas_text">Optional. One of these shows during the pause.</string>
     <string name="setup_try">This is the pause</string>
     <string name="setup_try_text">It appears before the apps you chose. You can leave at any time, or open the app when it ends.</string>
