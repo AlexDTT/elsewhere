@@ -136,6 +136,8 @@ The build is signed with your own computer's debug key. A build from another com
 | Close search | Swipe down from the top of the list |
 | Close a group | Tap an empty spot, or go back |
 | Add, move or remove an app | Hold its icon |
+| Use an app's shortcuts, such as a new event | Hold its icon. Distracting apps have none, so nothing skips the pause |
+| Uninstall an app or change its notifications | Hold its icon and tap **App info** |
 | Open the settings | Hold an empty part of the home screen |
 | See your alarms | Tap the clock |
 
