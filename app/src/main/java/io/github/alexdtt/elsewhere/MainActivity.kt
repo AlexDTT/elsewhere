@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openHomeSettings() = startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+    private fun openHomeSettings() = startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     /** Choosing this launcher for the first time needs no second thought, only leaving it does. */
     private fun isHomeApp() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openPage(address: String) = try {
-        startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
+        startActivity(Intent(Intent.ACTION_VIEW, address.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
         toast(R.string.cannot_open_page)
     }
