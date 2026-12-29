@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="93" height="26" viewBox="0 0 93 26" role="img" aria-label="Size: 2 MB">
+  <clipPath id="shape"><rect width="93" height="26" rx="6"/></clipPath>
+  <g clip-path="url(#shape)">
+    <rect width="93" height="26" fill="#2A2E36"/>
+    <rect x="46" width="47" height="26" fill="#4A7387"/>
+  </g>
+  <g fill="#F2F2F4" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="23" y="17">Size</text>
+    <text x="70" y="17" font-weight="600">2 MB</text>
+  </g>
+</svg>

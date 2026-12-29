@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="26" viewBox="0 0 192 26" role="img" aria-label="Internet permission: none">
+  <clipPath id="shape"><rect width="192" height="26" rx="6"/></clipPath>
+  <g clip-path="url(#shape)">
+    <rect width="192" height="26" fill="#2A2E36"/>
+    <rect x="145" width="47" height="26" fill="#4A7387"/>
+  </g>
+  <g fill="#F2F2F4" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="73" y="17">Internet permission</text>
+    <text x="169" y="17" font-weight="600">none</text>
+  </g>
+</svg>

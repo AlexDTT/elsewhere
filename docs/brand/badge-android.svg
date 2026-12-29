@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="159" height="26" viewBox="0 0 159 26" role="img" aria-label="Android: 11 or newer">
+  <clipPath id="shape"><rect width="159" height="26" rx="6"/></clipPath>
+  <g clip-path="url(#shape)">
+    <rect width="159" height="26" fill="#2A2E36"/>
+    <rect x="66" width="93" height="26" fill="#4A7387"/>
+  </g>
+  <g fill="#F2F2F4" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="33" y="17">Android</text>
+    <text x="113" y="17" font-weight="600">11 or newer</text>
+  </g>
+</svg>

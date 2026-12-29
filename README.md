@@ -1,16 +1,71 @@
-# Elsewhere
-
-Use your phone less. Be elsewhere.
-
-A quiet home screen for Android. It adds a short pause before the apps you open out of boredom and hides them at night.
-
-<p>
-  <img src="docs/screenshots/home.png" width="240" alt="Home screen with a large clock, seven apps and a dock">
-  <img src="docs/screenshots/search.png" width="240" alt="Search screen with apps in groups such as Travel and Tools">
-  <img src="docs/screenshots/wait.png" width="240" alt="Ten second pause before Chrome opens, with the text Opened 3 times today">
+<p align="center">
+  <img src="docs/brand/icon.svg" alt="" width="88" height="88">
 </p>
 
+<h1 align="center">Elsewhere</h1>
+
+<h3 align="center">Use your phone less. Be elsewhere.</h3>
+
+<p align="center">
+  A quiet home screen for Android. It adds a short pause before<br>
+  the apps you open out of boredom and hides them at night.
+</p>
+
+<p align="center">
+  <img src="docs/brand/badge-android.svg" alt="Android 11 or newer">
+  <a href="app/src/main/AndroidManifest.xml"><img src="docs/brand/badge-internet.svg" alt="Internet permission: none"></a>
+  <a href="#light-on-purpose"><img src="docs/brand/badge-size.svg" alt="Size: 2 MB"></a>
+  <a href="LICENSE"><img src="docs/brand/badge-licence.svg" alt="Licence: GPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#features"><strong>Features</strong></a> ·
+  <a href="#privacy"><strong>Privacy</strong></a> ·
+  <a href="#install"><strong>Install</strong></a> ·
+  <a href="#using-it"><strong>Using it</strong></a> ·
+  <a href="#development"><strong>Development</strong></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="32%" alt="Home screen with a large clock, seven apps and a dock">
+  <img src="docs/screenshots/search.png" width="32%" alt="Search screen with apps in groups such as Travel and Tools">
+  <img src="docs/screenshots/wait.png" width="32%" alt="Ten second pause before Chrome opens, with the text Opened 3 times today">
+</p>
+
+> [!NOTE]
 > **Early version.** It works day to day, but it has only been used on one phone, an OPPO with Android 13. The text is in English only.
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>A pause before distracting apps</strong><br>A 10-second countdown shows how often you have opened the app today and one of your own ideas for something better to do.</td>
+    <td width="50%" valign="top"><strong>Night hours</strong><br>Social, browser and scrolling apps disappear from 22:00 to 07:00, or at the hours you choose.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Scrolling time</strong><br>Apps like TikTok only appear for one hour a day.</td>
+    <td valign="top"><strong>Rules that survive an impulse</strong><br>Stricter rules apply at once. Looser ones ask "Are you sure?" and wait 10 seconds. At night they can't be made looser at all.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Your own photo sits behind them.</td>
+    <td valign="top"><strong>Search in groups</strong><br>Swipe up or down to find your other apps, sorted into groups like Travel, Money and Work.</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>How each kind of app is treated</strong></summary>
+
+| Group | What happens | Starts with |
+|---|---|---|
+| Always available | Opens at once | Everything not listed below |
+| Short wait | 10-second pause, never hidden | Well-known betting apps |
+| Messaging | 10-second pause, hidden at night | Instagram, Snapchat |
+| Scrolling | 10-second pause, only during scrolling time | TikTok |
+| Browser | 10-second pause, hidden at night, kept off the home screen | Browsers |
+
+You can move any app to another group in the settings, except Phone and Settings. Those always work. A stricter change can be undone for 10 minutes.
+
+</details>
 
 ## Why I built this
 
@@ -22,62 +77,37 @@ The usual answers didn't fit. Blocking everything is easy to switch off when it 
 
 I'm sharing it because I'm surely not the only one. It should be free, private and light enough to run on almost any phone, not just new ones.
 
-## What it does
-
-- **A pause before distracting apps.** A 10-second countdown shows how often you have opened the app today. It also shows one of your own ideas for something better to do.
-- **Night hours.** Social, browser and scrolling apps disappear from 22:00 to 07:00, or at the hours you choose.
-- **Scrolling time.** Apps like TikTok only appear for one hour a day.
-- **A calm home screen.** A clock, up to 16 apps and a dock with four more. Your own photo sits behind them.
-- **Search in groups.** Swipe up or down to find your other apps, sorted into groups like Travel, Money and Work.
-
-### Rules that are hard to break on impulse
-
-Making a rule stricter works at once. You can undo it for 10 minutes. Making one looser asks "Are you sure?" and waits 10 seconds. During night hours, rules can't be made looser at all.
-
-### How apps are treated
-
-| Group | What happens | Starts with |
-|---|---|---|
-| Always available | Opens at once | Everything not listed below |
-| Short wait | 10-second pause, never hidden | Well-known betting apps |
-| Messaging | 10-second pause, hidden at night | Instagram, Snapchat |
-| Scrolling | 10-second pause, only during scrolling time | TikTok |
-| Browser | 10-second pause, hidden at night, kept off the home screen | Browsers |
-
-You can move any app to another group in the settings, except Phone and Settings. Those always work.
-
 ## Privacy
 
-- **No internet permission.** The app can't send anything anywhere.
-- **No access to your data.** It doesn't ask for contacts, location, notifications, usage history or Accessibility.
-- **Everything stays on your phone.** It saves your layout, your rules, your ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. Older counts are deleted the next time the launcher is on screen.
-- **No backups.** Its data is left out of cloud backups and transfers to a new phone.
+| Topic | How Elsewhere handles it |
+|---|---|
+| **Internet** | No permission. The app can't send anything anywhere. |
+| **Your data** | It doesn't ask for contacts, location, notifications, usage history or Accessibility. |
+| **What it saves** | Your layout, rules, ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. All of it stays on your phone. |
+| **Backups** | Its data is left out of cloud backups and transfers to a new phone. |
 
-Like every home screen, it can see which apps you have installed, because it has to show them.
+Like every home screen, it can see which apps you have installed, because it has to show them. You can check the permissions yourself in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml).
 
-You can check the permissions yourself in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml).
+## Light on purpose
 
-## Kept light on purpose
+It should run well on almost any phone, so keeping it light is a goal from the start.
 
-I want this to run well on almost any phone, so keeping it light is a goal from the start. Version 0.8.3, measured on an OPPO Find X3 Lite:
+| Download | Memory | Cold start | Background services |
+|---|---|---|---|
+| About 2 MB | About 70 MB while you use another app | About 0.3 seconds | None |
 
-- **Download size:** about 2 MB.
-- **Memory:** about 70 MB while you use another app. Version 0.8.2 used about 133 MB.
-- **Opening:** about 0.3 seconds from a cold start.
-- **In the background:** no services of its own. The clock only updates while the launcher is on screen.
-
-It hasn't been measured on older or cheaper phones yet. Battery use hasn't been measured either.
+Measured with version 0.8.3 on an OPPO Find X3 Lite. Battery use and older or cheaper phones haven't been measured yet.
 
 ## What it can't do
 
-Elsewhere only works when you open apps through it. It can't stop you from:
+Elsewhere slows you down. It doesn't lock you out. It only works when you open apps through it, so it can't stop you from:
 
 - opening an app from a notification, a link, recent apps or the Play Store
 - staying in an app once it is open
 - changing the phone's clock
 - switching to another home screen in Android's settings
 
-It is there to slow you down, not to lock you out. It works well together with app timers in Android's Digital Wellbeing. A family DNS filter can block adult sites too.
+It works well together with app timers in Android's Digital Wellbeing.
 
 If an app, a game or gambling is causing real trouble in your life, please talk to someone you trust or to a health professional. A home screen is not a treatment.
 
@@ -113,7 +143,15 @@ Swipes that start at the very edge of the screen belong to Android, so start a l
 
 ## Development
 
-Written in Kotlin with Jetpack Compose. The rules are in `model`, storage and Android access in `data`, the screens in `ui`. `LauncherViewModel` connects them.
+Written in Kotlin with Jetpack Compose, following MVVM.
+
+| Folder | What is in it |
+|---|---|
+| `model` | The rules, as plain Kotlin |
+| `data` | Storage and access to Android |
+| `ui` | The screens |
+
+`LauncherViewModel` connects them.
 
 ```bash
 ./gradlew testDebugUnitTest   # logic only
