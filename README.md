@@ -43,7 +43,7 @@
     <td width="50%" valign="top"><strong>Night hours</strong><br>Social, browser and scrolling apps disappear from 22:00 to 07:00, or at the hours you choose.</td>
   </tr>
   <tr>
-    <td valign="top"><strong>Scrolling time</strong><br>Apps like TikTok only appear for one hour a day.</td>
+    <td valign="top"><strong>Scrolling time</strong><br>Optional. Apps you label as scrolling only appear at a time you choose, such as one hour a day.</td>
     <td valign="top"><strong>Rules that survive an impulse</strong><br>Stricter rules apply at once. Looser ones ask "Are you sure?" and wait 10 seconds. At night they can't be made looser at all.</td>
   </tr>
   <tr>
@@ -58,9 +58,9 @@
 | Group | What happens | Starts with |
 |---|---|---|
 | Always available | Opens at once | Everything not listed below |
-| Short wait | 10-second pause, never hidden | Well-known betting apps |
-| Messaging | 10-second pause, hidden at night | Instagram, Snapchat |
-| Scrolling | 10-second pause, only during scrolling time | TikTok |
+| Short wait | 10-second pause, never hidden | Nothing, you choose |
+| Distracting | 10-second pause, hidden at night | Social and betting apps, unless you unselect them in the setup |
+| Scrolling | 10-second pause, only during scrolling time. With scrolling time off, the same as distracting | Nothing, you choose |
 | Browser | 10-second pause, hidden at night, kept off the home screen | Browsers |
 
 You can move any app to another group in the settings, except Phone and Settings. Those always work. A stricter change can be undone for 10 minutes.
@@ -124,7 +124,7 @@ You need Android 11 or newer. There is no ready-made download yet, so you have t
    adb install -r app/build/outputs/apk/release/app-release.apk
    ```
 
-4. Open Elsewhere, hold an empty part of the home screen and tap **Choose home app**.
+4. Open Elsewhere and follow the short setup. It asks which apps distract you, lets you label each one and ends by making Elsewhere your home app.
 
 The build is signed with your own computer's debug key. A build from another computer won't install over it unless you uninstall first, which erases the launcher's settings.
 
