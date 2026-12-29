@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
         is Event.Open -> check(repository.open(event.app, event.from, growingFrom(event.from)))
         is Event.OpenShortcut -> check(repository.openShortcut(event.app, event.shortcut, event.from, growingFrom(event.from)))
         is Event.Info -> check(repository.openInfo(event.app))
+        Event.Notifications -> repository.openNotifications()
     }
 
     private fun check(opened: Boolean) {

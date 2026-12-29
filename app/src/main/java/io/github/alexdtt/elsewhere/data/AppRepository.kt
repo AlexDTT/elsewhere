@@ -1,5 +1,6 @@
 package io.github.alexdtt.elsewhere.data
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -78,6 +79,19 @@ class AppRepository(private val context: Context) : AppSource {
 
     /** Android's own page about the app, where it can also be uninstalled. */
     fun openInfo(app: AppEntry) = works { launcherApps.startAppDetailsActivity(app.component, user, null, null) }
+
+    /** Android has no official way to do this, so a phone may ignore it. */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    fun openNotifications() {
+        try {
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel")
+                .invoke(context.getSystemService("statusbar"))
+        } catch (_: ReflectiveOperationException) {
+            // Then swiping down does nothing.
+        } catch (_: RuntimeException) {
+            // The same.
+        }
+    }
 
     private val AppEntry.component get() = ComponentName(packageName, activityName)
 

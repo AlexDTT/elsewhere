@@ -19,8 +19,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlin.math.abs
-import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -39,21 +37,12 @@ class Reveal(private val scope: CoroutineScope, private val travel: Float) {
     var progress by mutableFloatStateOf(0f)
         private set
 
-    /** 1 when search comes from or leaves towards the bottom, -1 for the top. It always moves the way the finger does. */
-    var side = 1f
-        private set
-
     private var settling: Job? = null
 
-    fun open(distance: Float) {
-        if (distance != 0f) side = -sign(distance)
-        follow(abs(distance) / travel)
-    }
+    /** Only a finger moving up, a negative [distance], shows search. */
+    fun open(distance: Float) = follow(-distance / travel)
 
-    fun close(distance: Float) {
-        side = 1f
-        follow(1 - distance.coerceAtLeast(0f) / travel)
-    }
+    fun close(distance: Float) = follow(1 - distance.coerceAtLeast(0f) / travel)
 
     fun settle(target: Float) {
         settling?.cancel()
@@ -99,7 +88,7 @@ fun HomeWithSearch(reveal: Reveal, searching: Boolean, home: @Composable (Drag) 
         if (searching || searchVisible) Box(
             Modifier.zIndex(if (searching) 1f else -1f).graphicsLayer {
                 alpha = ((reveal.progress - 0.25f) / 0.75f).coerceAtLeast(0f)
-                translationY = (1 - reveal.progress) * Shift.toPx() * reveal.side
+                translationY = (1 - reveal.progress) * Shift.toPx()
             }.then(if (searching) Modifier else Modifier.clearAndSetSemantics {}),
         ) {
             search { distance -> if (distance == null) reveal.settle(1f) else reveal.close(distance) }

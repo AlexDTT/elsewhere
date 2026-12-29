@@ -80,6 +80,7 @@ fun LauncherScreen(
                             onSearch = { viewModel.show(Screen.Search) },
                             onSettings = { viewModel.show(Screen.Settings) },
                             onClock = viewModel::openClock,
+                            onNotifications = viewModel::openNotifications,
                             onDrag = onDrag,
                         )
                     },

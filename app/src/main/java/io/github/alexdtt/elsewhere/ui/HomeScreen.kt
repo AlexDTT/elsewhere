@@ -48,11 +48,12 @@ fun HomeScreen(
     onSearch: () -> Unit,
     onSettings: () -> Unit,
     onClock: () -> Unit,
+    onNotifications: () -> Unit = {},
     onDrag: Drag = {},
 ) {
     val byId = remember(apps) { apps.associateBy { it.id } }
     Column(
-        Modifier.fillMaxSize().swipeUpOrDown(onDrag, onSearch)
+        Modifier.fillMaxSize().swipeUpOrDown(onDrag, onSearch, onNotifications)
             .pointerInput(onSettings) { detectTapGestures(onLongPress = { onSettings() }) }.safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -1,6 +1,9 @@
 package io.github.alexdtt.elsewhere.ui
 
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -10,17 +13,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 
 private val SwipeDistance = 48.dp
 
-/** Swiping up or down does [action]. [onDrag] follows the finger, and gets null if it went back or not far enough. */
+/** Swiping up does [onUp], down does [onDown]. [onDrag] follows the finger, and gets null unless it went far enough up. */
 @Composable
-fun Modifier.swipeUpOrDown(onDrag: Drag, action: () -> Unit): Modifier = swipe(rememberSwipe(onDrag, action)) { abs(it) }
+fun Modifier.swipeUpOrDown(onDrag: Drag, onUp: () -> Unit, onDown: () -> Unit): Modifier {
+    val up = rememberSwipe(onDrag, onUp)
+    val down by rememberUpdatedState(onDown)
+    return swipe(up) { distance ->
+        if (distance > up.needed) down()
+        -distance
+    }
+}
 
 /** Swiping down does [action], but a list inside scrolls back to its top first, in a swipe of its own. */
 @Composable
@@ -43,14 +53,26 @@ private fun rememberSwipe(onDrag: Drag, action: () -> Unit): Swipe {
 }
 
 private fun Modifier.swipe(swipe: Swipe, length: (Float) -> Float) = pointerInput(swipe) {
-    var distance = 0f
-    detectVerticalDragGestures(
-        onDragStart = { distance = 0f },
-        onDragEnd = { swipe.end(length(distance)) },
-        onDragCancel = swipe.back,
-    ) { _, amount ->
-        distance += amount
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var last = down.position.y
+        var distance = 0f
+        fun follow(change: PointerInputChange) {
+            distance += change.position.y - last
+            last = change.position.y
+            swipe.move(distance)
+        }
+        val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ ->
+            change.consume()
+            last = change.position.y
+        } ?: return@awaitEachGesture
+        distance = last - down.position.y
         swipe.move(distance)
+        val finished = verticalDrag(start.id) { follow(it); it.consume() }
+        if (!finished) return@awaitEachGesture swipe.back()
+        // A quick flick on a busy phone can bring its last part together with the finger lifting.
+        currentEvent.changes.find { it.id == start.id }?.let(::follow)
+        swipe.end(length(distance))
     }
 }
 

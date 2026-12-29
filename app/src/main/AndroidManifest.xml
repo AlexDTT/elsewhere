@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Opens the notifications when swiping down on the home screen. It can't read them. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Lets us see apps that have a launcher icon, without the broad
-         QUERY_ALL_PACKAGES permission. No permissions are requested. -->
+         QUERY_ALL_PACKAGES permission. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
