@@ -1,0 +1,198 @@
+package app.calm.launcher.ui
+
+import android.graphics.Rect
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toAndroidRectF
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.calm.launcher.R
+import app.calm.launcher.model.AppEntry
+import app.calm.launcher.model.Background
+import app.calm.launcher.model.HomeLayout
+import kotlin.math.roundToInt
+
+class AppActions(
+    /** The second value is where the icon is on screen. */
+    val open: (AppEntry, Rect?) -> Unit,
+    val addToGrid: (AppEntry) -> Unit,
+    val addToDock: (AppEntry) -> Unit,
+    val remove: (AppEntry) -> Unit,
+    /** Browsers stay off the home screen. */
+    val canPlace: (AppEntry) -> Boolean,
+)
+
+val Ink = Color(0xFFF2F2F4)
+val QuietInk = Color(0xFFC9CCD2)
+val Panel = Color(0xFF26282D)
+
+/** Keeps white text readable on a bright photo. */
+val TextShadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), blurRadius = 6f)
+
+@Composable
+fun CalmTheme(content: @Composable () -> Unit) {
+    val background = colorResource(R.color.background)
+    val colors = darkColorScheme(
+        primary = Ink, background = background, surface = background, surfaceContainer = Panel,
+        onBackground = Ink, onSurface = Ink, onSurfaceVariant = QuietInk,
+    )
+    MaterialTheme(colorScheme = colors, shapes = Shapes(extraSmall = RoundedCornerShape(14.dp))) {
+        Surface(Modifier.fillMaxSize(), color = background, contentColor = Ink) {
+            // Material spaces letters widely by default.
+            ProvideTextStyle(TextStyle(letterSpacing = (-0.01).em), content)
+        }
+    }
+}
+
+/** The photo behind the home screen, or its blurred and darker version behind the other screens. */
+@Composable
+fun Backdrop(background: Background?, blurred: Boolean, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        if (background != null) {
+            Image(
+                if (blurred) background.blurred else background.photo,
+                contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
+                filterQuality = if (blurred) FilterQuality.High else FilterQuality.Low,
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (blurred) 0.65f else 0.15f)))
+        }
+        content()
+    }
+}
+
+/** A see-through panel that blurs the photo behind it. Plain grey without a photo. */
+fun Modifier.frosted(background: Background?, shape: Shape): Modifier = composed {
+    if (background == null) return@composed clip(shape).background(Panel)
+    var position by remember { mutableStateOf(Offset.Zero) }
+    val root = LocalView.current
+    onGloballyPositioned { position = it.positionInRoot() }.clip(shape).drawBehind {
+        drawImage(
+            background.blurred,
+            dstOffset = IntOffset(-position.x.roundToInt(), -position.y.roundToInt()),
+            dstSize = IntSize(root.width, root.height),
+            filterQuality = FilterQuality.High,
+        )
+        drawRect(Color.White.copy(alpha = 0.18f))
+    }
+}
+
+@Composable
+fun AppIcon(app: AppEntry, size: Dp, description: String? = null) {
+    Image(
+        app.icon,
+        contentDescription = description,
+        modifier = Modifier.size(size),
+    )
+}
+
+/** An app as it looks on the home screen: its icon with the name below. */
+@Composable
+fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier: Modifier = Modifier) =
+    AppItem(app, layout, actions, modifier.clip(RoundedCornerShape(16.dp))) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            AppIcon(app, 60.dp)
+            Text(
+                app.label,
+                Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp),
+                style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, shadow = TextShadow),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+
+/** Tap opens the app. Press and hold shows where it can be placed. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppItem(
+    app: AppEntry,
+    layout: HomeLayout,
+    actions: AppActions,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var bounds by remember { mutableStateOf<Rect?>(null) }
+    val touches = remember { MutableInteractionSource() }
+    val pressed by touches.collectIsPressedAsState()
+    val haptics = LocalHapticFeedback.current
+    Box(
+        modifier
+            .onGloballyPositioned { bounds = it.boundsInWindow().toAndroidRectF().run { Rect().also(::roundOut) } }
+            .graphicsLayer { alpha = if (pressed) 0.55f else 1f }
+            .combinedClickable(
+                interactionSource = touches,
+                indication = null,
+                onClick = { actions.open(app, bounds) },
+                onLongClick = {
+                    if (actions.canPlace(app)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menuOpen = true
+                    }
+                },
+            ),
+    ) {
+        content()
+        DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }, offset = DpOffset(16.dp, 0.dp)) {
+            @Composable
+            fun Choice(text: Int, action: (AppEntry) -> Unit) = DropdownMenuItem(
+                text = { Text(stringResource(text)) },
+                onClick = { menuOpen = false; action(app) },
+            )
+            if (app.id !in layout.grid) Choice(R.string.add_to_home, actions.addToGrid)
+            if (app.id !in layout.dock) Choice(R.string.add_to_dock, actions.addToDock)
+            if (app.id in layout) Choice(R.string.remove, actions.remove)
+        }
+    }
+}

@@ -1,0 +1,265 @@
+package app.calm.launcher
+
+import android.graphics.Rect
+import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.calm.launcher.data.AppSource
+import app.calm.launcher.data.BackgroundSource
+import app.calm.launcher.data.LayoutSource
+import app.calm.launcher.data.PauseSource
+import app.calm.launcher.data.RulesSource
+import app.calm.launcher.model.Access
+import app.calm.launcher.model.AppEntry
+import app.calm.launcher.model.Background
+import app.calm.launcher.model.Choice
+import app.calm.launcher.model.Group
+import app.calm.launcher.model.HomeLayout
+import app.calm.launcher.model.Hours
+import app.calm.launcher.model.IDEA_LENGTH
+import app.calm.launcher.model.InstalledApps
+import app.calm.launcher.model.OpensToday
+import app.calm.launcher.model.Rules
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface Screen {
+    data object Home : Screen
+    data object Search : Screen
+    data object Settings : Screen
+    data object Leave : Screen
+    /** A looser choice, for a time range or for [app]. */
+    data class Confirm(val choice: Choice, val app: AppEntry? = null) : Screen
+    data class Wait(val app: AppEntry, val idea: String? = null) : Screen
+}
+
+/** Things only the activity can do. */
+sealed interface Event {
+    data class Open(val app: AppEntry, val from: Rect?) : Event
+    data class Message(@StringRes val text: Int) : Event
+}
+
+/** Everything the screens show. */
+data class LauncherState(
+    val now: Long,
+    /** Time that really passed. Undos count in this. */
+    val realNow: Long = 0,
+    val screen: Screen = Screen.Home,
+    val installed: InstalledApps = InstalledApps(),
+    val layout: HomeLayout = HomeLayout(),
+    val rules: Rules = Rules(),
+    val background: Background? = null,
+    /** Things the user would rather do. Empty ones are not filled in. */
+    val ideas: List<String> = emptyList(),
+    val opens: OpensToday = OpensToday(),
+) {
+    /** Apps that can be found in search right now. */
+    val available get() = installed.all.filter { access(it) != Access.HIDDEN }
+
+    /** Apps that may show on the home screen right now. */
+    val placeable get() = available.filter(::canPlace)
+
+    /** Apps whose group can be changed. */
+    val adjustable get() = installed.all.filter { !it.isProtected }
+
+    fun group(app: AppEntry) = if (app.isProtected) Group.NORMAL else rules.group(app.packageName, app.defaultGroup)
+
+    fun access(app: AppEntry) = rules.access(group(app), minute)
+
+    val minute get() = minuteOfDay(now)
+
+    /** Browsers stay off the home screen. */
+    fun canPlace(app: AppEntry) = group(app) != Group.BROWSER
+}
+
+/** Holds the launcher's state and decides what each action does. Knows nothing about how it looks. */
+class LauncherViewModel(
+    private val appSource: AppSource,
+    private val layoutSource: LayoutSource,
+    private val rulesSource: RulesSource,
+    private val backgroundSource: BackgroundSource,
+    private val pauseSource: PauseSource,
+    private val realTime: () -> Long,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(LauncherState(
+        now = clock(), realNow = realTime(), rules = rulesSource.load(), ideas = pauseSource.loadIdeas(), opens = pauseSource.loadOpens(),
+    ))
+    val state = mutableState.asStateFlow()
+
+    private val eventChannel = Channel<Event>(Channel.BUFFERED)
+    val events = eventChannel.receiveAsFlow()
+
+    private var loading: Job? = null
+    private var ideasShown = 0
+    private val stopObserving = appSource.observe(::loadApps)
+
+    init {
+        refreshTime()
+        loadApps()
+        loadBackground()
+    }
+
+    override fun onCleared() = stopObserving()
+
+    /** Runs only while the launcher is on screen, so nothing happens in the background. */
+    suspend fun keepTime() {
+        while (true) {
+            refreshTime()
+            delay(60_000 - state.value.now % 60_000)
+        }
+    }
+
+    /** Also forgets undos whose time is over. */
+    fun refreshTime() {
+        val now = clock()
+        mutableState.update { it.copy(now = now, realNow = realTime()) }
+        val settled = state.value.rules.settled(state.value.realNow)
+        if (settled != state.value.rules) changeRules(settled)
+        changeOpens(state.value.opens.on(dayOf(now)))
+    }
+
+    fun show(screen: Screen) = mutableState.update { it.copy(screen = screen) }
+
+    fun showHome() = show(Screen.Home)
+
+    fun open(app: AppEntry, from: Rect? = null) {
+        refreshTime()
+        when (state.value.access(app)) {
+            Access.NORMAL -> send(Event.Open(app, from))
+            Access.WAIT -> show(Screen.Wait(app, nextIdea()))
+            Access.HIDDEN -> showHome()
+        }
+    }
+
+    /** The wait is over. The app may have become hidden in the meantime. */
+    fun openAfterWait(app: AppEntry) {
+        refreshTime()
+        showHome()
+        if (state.value.access(app) == Access.HIDDEN) return
+        changeOpens(state.value.opens.plusOne(app.packageName))
+        send(Event.Open(app, from = null))
+    }
+
+    fun openClock() {
+        state.value.installed.clock?.let { open(it) }
+    }
+
+    fun addToGrid(app: AppEntry) = changeLayout(R.string.home_full) { withInGrid(app.id, it) }
+
+    fun addToDock(app: AppEntry) = changeLayout(R.string.dock_full) { withInDock(app.id, it) }
+
+    fun remove(app: AppEntry) = changeLayout(R.string.home_full) { without(app.id) }
+
+    fun setNight(hours: Hours) = choose { chooseNight(hours, it) }
+
+    fun setWindow(hours: Hours) = choose { chooseWindow(hours, it) }
+
+    fun setGroup(app: AppEntry, group: Group) = choose(app) { chooseGroup(app.packageName, app.defaultGroup, group, it) }
+
+    /** Stricter choices apply at once, looser ones ask first. */
+    private fun choose(app: AppEntry? = null, choice: Rules.(Long) -> Choice) {
+        refreshTime()
+        val current = state.value
+        val chosen = current.rules.choice(current.realNow)
+        if (chosen.isLooser) show(Screen.Confirm(chosen, app)) else changeRules(current.rules.with(chosen, current.realNow))
+    }
+
+    /** Nothing gets looser at night, also when night began while the question was on screen. */
+    fun confirm(choice: Choice) {
+        refreshTime()
+        val current = state.value
+        if (current.minute in current.rules.night) return
+        changeRules(current.rules.with(choice, current.realNow))
+        show(Screen.Settings)
+    }
+
+    fun undoChange(key: String) {
+        refreshTime()
+        changeRules(state.value.rules.undone(key, state.value.realNow))
+    }
+
+    fun setIdea(index: Int, text: String) {
+        val ideas = state.value.ideas.mapIndexed { i, idea -> if (i == index) text.take(IDEA_LENGTH) else idea }
+        mutableState.update { it.copy(ideas = ideas) }
+        pauseSource.saveIdeas(ideas)
+    }
+
+    fun choosePhoto(uri: Uri) {
+        viewModelScope.launch {
+            if (withContext(io) { backgroundSource.save(uri) }) loadBackground()
+            else send(Event.Message(R.string.cannot_read_photo))
+        }
+    }
+
+    fun removePhoto() {
+        backgroundSource.clear()
+        loadBackground()
+    }
+
+    private fun loadApps() {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            val installed = withContext(io) { appSource.load() }
+            mutableState.update { it.copy(installed = installed, layout = layoutSource.load(installed.all)) }
+        }
+    }
+
+    private fun loadBackground() {
+        viewModelScope.launch {
+            val background = withContext(io) { backgroundSource.load() }
+            mutableState.update { it.copy(background = background) }
+        }
+    }
+
+    /** Takes turns, so the wait doesn't always look the same. */
+    private fun nextIdea(): String? {
+        val ideas = state.value.ideas.map { it.trim() }.filter { it.isNotEmpty() }
+        return if (ideas.isEmpty()) null else ideas[ideasShown++ % ideas.size]
+    }
+
+    private fun changeOpens(opens: OpensToday) {
+        if (opens == state.value.opens) return
+        mutableState.update { it.copy(opens = opens) }
+        pauseSource.saveOpens(opens)
+    }
+
+    private fun changeRules(rules: Rules) {
+        mutableState.update { it.copy(rules = rules) }
+        rulesSource.save(rules)
+    }
+
+    private fun changeLayout(@StringRes fullMessage: Int, change: HomeLayout.(installed: Set<String>) -> HomeLayout?) {
+        val current = state.value
+        val placeable = current.installed.all.filter(current::canPlace).mapTo(HashSet()) { it.id }
+        val layout = current.layout.change(placeable) ?: return send(Event.Message(fullMessage))
+        mutableState.update { it.copy(layout = layout) }
+        layoutSource.save(layout)
+    }
+
+    private fun send(event: Event) {
+        eventChannel.trySend(event)
+    }
+}
+
+private fun dayOf(time: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(time))
+
+private fun minuteOfDay(time: Long): Int {
+    val calendar = Calendar.getInstance().apply { timeInMillis = time }
+    return calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
+}

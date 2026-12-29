@@ -1,0 +1,90 @@
+package app.calm.launcher.data
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
+import android.provider.AlarmClock
+import android.telecom.TelecomManager
+import app.calm.launcher.model.AppEntry
+import app.calm.launcher.model.Category
+import app.calm.launcher.model.InstalledApps
+import app.calm.launcher.model.Rules
+
+/** Reads and opens the installed apps through Android's launcher API. */
+class AppRepository(private val context: Context) : AppSource {
+    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val user = Process.myUserHandle()
+    private val iconSize = (ICON_DP * context.resources.displayMetrics.density).toInt()
+
+    override fun load(): InstalledApps {
+        val browsers = browsers()
+        val essential = setOf("com.android.settings", context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage)
+        val apps = launcherApps.getActivityList(null, user)
+            .filter { it.componentName.packageName != context.packageName }
+            .map {
+                val name = it.componentName.packageName
+                AppEntry(
+                    label = it.label.toString(),
+                    packageName = name,
+                    activityName = it.componentName.className,
+                    icon = renderIcon(it.getIcon(0), iconSize),
+                    defaultGroup = Rules.defaultGroup(name, name in browsers),
+                    isProtected = name in essential,
+                    category = Category.of(
+                        name, it.applicationInfo.category,
+                        isSystemApp = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                    ),
+                )
+            }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+        return InstalledApps(apps, clock = apps.handling(Intent(AlarmClock.ACTION_SHOW_ALARMS)))
+    }
+
+    /** The user's default app for [intent], or else the first one that can handle it. */
+    private fun List<AppEntry>.handling(intent: Intent): AppEntry? {
+        val packages = context.packageManager
+        val candidates = listOfNotNull(packages.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)) +
+            packages.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        return candidates.firstNotNullOfOrNull { found -> find { it.packageName == found.activityInfo.packageName } }
+    }
+
+    /** Apps that call themselves a browser. Asking who can open web links also finds apps that aren't one. */
+    private fun browsers(): Set<String> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+        return context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .mapTo(HashSet()) { it.activityInfo.packageName }
+    }
+
+    /** Opens the app growing out of [from]. Returns false if the app was removed or disabled in the meantime. */
+    fun open(app: AppEntry, from: Rect?, animation: Bundle?): Boolean = try {
+        launcherApps.startMainActivity(ComponentName(app.packageName, app.activityName), user, from, animation)
+        true
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    override fun observe(onChange: () -> Unit): () -> Unit {
+        val callback = object : LauncherApps.Callback() {
+            override fun onPackageAdded(name: String, user: UserHandle) = onChange()
+            override fun onPackageRemoved(name: String, user: UserHandle) = onChange()
+            override fun onPackageChanged(name: String, user: UserHandle) = onChange()
+            override fun onPackagesAvailable(names: Array<out String>, user: UserHandle, replacing: Boolean) = onChange()
+            override fun onPackagesUnavailable(names: Array<out String>, user: UserHandle, replacing: Boolean) = onChange()
+        }
+        launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        return { launcherApps.unregisterCallback(callback) }
+    }
+
+    private companion object {
+        const val ICON_DP = 60
+    }
+}
