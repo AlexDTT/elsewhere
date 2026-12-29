@@ -2,18 +2,21 @@ package io.github.alexdtt.elsewhere
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import io.github.alexdtt.elsewhere.data.BackgroundStore
+import io.github.alexdtt.elsewhere.data.BackupStore
 import io.github.alexdtt.elsewhere.data.HomeStore
 import io.github.alexdtt.elsewhere.data.PauseStore
 import io.github.alexdtt.elsewhere.data.RealClock
 import io.github.alexdtt.elsewhere.data.RulesStore
 import io.github.alexdtt.elsewhere.data.SetupStore
-import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.Hours
+import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
+import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Undo
@@ -36,6 +39,22 @@ class StorageTest {
         )
         RulesStore(context).save(rules)
         assertEquals(rules, RulesStore(context).load())
+    }
+
+    @Test fun aSavedFileComesBackUnchanged() {
+        val file = File(context.cacheDir, "setup.json")
+        val saved = SavedSetup(
+            HomeLayout(listOf("a/A"), listOf("b/B", "c/C")), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
+        )
+        assertTrue(BackupStore(context).write("${Uri.fromFile(file)}", saved))
+        assertEquals(saved, BackupStore(context).read("${Uri.fromFile(file)}"))
+        // Anything else is refused, and never crashes.
+        for (text in listOf("", "hello", "{}", "[1]", "{\"elsewhere\": 1}", "{\"elsewhere\": 9}", "x".repeat(300_000))) {
+            file.writeText(text)
+            assertEquals(null, BackupStore(context).read("${Uri.fromFile(file)}"))
+        }
+        assertEquals(null, BackupStore(context).read("${Uri.fromFile(File(context.cacheDir, "missing"))}"))
+        file.delete()
     }
 
     @Test fun updatingKeepsTheRules() {
@@ -96,7 +115,7 @@ class StorageTest {
     }
 
     @Test fun theSetupContinuesWhereItStopped() {
-        val setup = Setup(SetupStep.NIGHT, mapOf("a.b" to Group.SCROLLING, "c.d" to Group.NORMAL), Hours(23 * 60, 6 * 60), hidesAtNight = false, Hours(60, 120))
+        val setup = Setup(SetupStep.NIGHT, mapOf("a.b" to Group.SCROLLING, "c.d" to Group.NORMAL), Hours(23 * 60, 6 * 60), hidesAtNight = false)
         assertEquals(Setup(), SetupStore(context).load())
         SetupStore(context).save(setup)
         assertEquals(setup, SetupStore(context).load())
@@ -115,6 +134,14 @@ class StorageTest {
         RulesStore(context).save(rules)
         assertEquals(rules, RulesStore(context).load())
         assertEquals(Group.MESSAGING, RulesStore(context).load().group("a.b", Group.SCROLLING))
+    }
+
+    @Test fun theBackgroundCanBeShared() {
+        val screen = BackgroundStore(context).load().photo
+        val shared = BackgroundStore(context).shareable()!!
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(shared)!!.use { BitmapFactory.decodeStream(it, null, size) }
+        assertEquals(screen.width to screen.height, size.outWidth to size.outHeight)
     }
 
     @Test fun unreadablePhotoIsRefused() =
