@@ -10,6 +10,7 @@ import app.calm.launcher.data.BackgroundSource
 import app.calm.launcher.data.LayoutSource
 import app.calm.launcher.data.PauseSource
 import app.calm.launcher.data.RulesSource
+import app.calm.launcher.data.SetupSource
 import app.calm.launcher.model.Access
 import app.calm.launcher.model.AppEntry
 import app.calm.launcher.model.Background
@@ -21,6 +22,7 @@ import app.calm.launcher.model.IDEA_LENGTH
 import app.calm.launcher.model.InstalledApps
 import app.calm.launcher.model.OpensToday
 import app.calm.launcher.model.Rules
+import app.calm.launcher.model.Setup
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -39,6 +41,8 @@ import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Home : Screen
+    /** Shown once, before the launcher is used for the first time. */
+    data object Setup : Screen
     data object Search : Screen
     data object Settings : Screen
     data object Leave : Screen
@@ -66,6 +70,8 @@ data class LauncherState(
     /** Things the user would rather do. Empty ones are not filled in. */
     val ideas: List<String> = emptyList(),
     val opens: OpensToday = OpensToday(),
+    /** Null once the setup is finished. */
+    val setup: Setup? = null,
 ) {
     /** Apps that can be found in search right now. */
     val available get() = installed.all.filter { access(it) != Access.HIDDEN }
@@ -75,6 +81,9 @@ data class LauncherState(
 
     /** Apps whose group can be changed. */
     val adjustable get() = installed.all.filter { !it.isProtected }
+
+    /** Until the setup is finished, it takes the place of the home screen. */
+    val home get() = if (setup == null) Screen.Home else Screen.Setup
 
     fun group(app: AppEntry) = if (app.isProtected) Group.NORMAL else rules.group(app.packageName, app.defaultGroup)
 
@@ -93,13 +102,15 @@ class LauncherViewModel(
     private val rulesSource: RulesSource,
     private val backgroundSource: BackgroundSource,
     private val pauseSource: PauseSource,
+    private val setupSource: SetupSource,
     private val realTime: () -> Long,
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LauncherState(
         now = clock(), realNow = realTime(), rules = rulesSource.load(), ideas = pauseSource.loadIdeas(), opens = pauseSource.loadOpens(),
-    ))
+        setup = setupSource.load(),
+    ).run { copy(screen = home) })
     val state = mutableState.asStateFlow()
 
     private val eventChannel = Channel<Event>(Channel.BUFFERED)
@@ -136,7 +147,36 @@ class LauncherViewModel(
 
     fun show(screen: Screen) = mutableState.update { it.copy(screen = screen) }
 
-    fun showHome() = show(Screen.Home)
+    fun showHome() = show(state.value.home)
+
+    fun setupNext() = changeSetup { next(it) }
+
+    fun setupBack() = changeSetup { back(it) }
+
+    fun setupSelect(app: AppEntry, selected: Boolean) = changeSetup { select(app, selected) }
+
+    fun setupGroup(app: AppEntry, group: Group) = changeSetup { with(app, group) }
+
+    fun setupWindow(hours: Hours) = changeSetup { copy(window = hours) }
+
+    fun setupNight(hours: Hours) = changeSetup { copy(night = hours) }
+
+    fun setupHides(atNight: Boolean) = changeSetup { copy(hidesAtNight = atNight) }
+
+    /** The choices become the rules, and the setup never comes back. */
+    fun finishSetup() {
+        val setup = state.value.setup ?: return
+        if (state.value.installed.all.isEmpty()) return // Still loading, so the chosen apps are not known yet.
+        changeRules(setup.rules(state.value.adjustable))
+        changeSetup { null }
+        showHome()
+    }
+
+    private fun changeSetup(change: Setup.(List<AppEntry>) -> Setup?) {
+        val changed = (state.value.setup ?: return).change(state.value.adjustable)
+        mutableState.update { it.copy(setup = changed) }
+        setupSource.save(changed)
+    }
 
     fun open(app: AppEntry, from: Rect? = null) {
         refreshTime()
@@ -169,6 +209,8 @@ class LauncherViewModel(
     fun setNight(hours: Hours) = choose { chooseNight(hours, it) }
 
     fun setWindow(hours: Hours) = choose { chooseWindow(hours, it) }
+
+    fun setHasWindow(on: Boolean) = choose { chooseHasWindow(on, it) }
 
     fun setGroup(app: AppEntry, group: Group) = choose(app) { chooseGroup(app.packageName, app.defaultGroup, group, it) }
 

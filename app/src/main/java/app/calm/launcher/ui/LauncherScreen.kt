@@ -12,10 +12,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import app.calm.launcher.LauncherState
 import app.calm.launcher.LauncherViewModel
 import app.calm.launcher.Screen
+import app.calm.launcher.model.Setup
 import kotlin.math.max
 import kotlinx.coroutines.delay
 
@@ -27,10 +29,17 @@ fun LauncherScreen(
     onChoosePhoto: () -> Unit,
     onChooseLauncher: () -> Unit,
     onLeave: () -> Unit,
+    isHomeApp: () -> Boolean,
 ) = CalmTheme {
     // Kept while a question is on screen, so answering it returns to the same place in the list.
     val settingsList = remember(state.screen == Screen.Home) { LazyListState() }
-    BackHandler { if (state.screen is Screen.Confirm) viewModel.show(Screen.Settings) else viewModel.showHome() } // On the home screen itself, Back does nothing.
+    BackHandler {
+        when (state.screen) {
+            is Screen.Confirm -> viewModel.show(Screen.Settings)
+            Screen.Setup -> viewModel.setupBack()
+            else -> viewModel.showHome() // On the home screen itself, Back does nothing.
+        }
+    }
     val actions = AppActions(
         open = viewModel::open,
         addToGrid = viewModel::addToGrid,
@@ -80,10 +89,26 @@ fun LauncherScreen(
                         )
                     },
                 )
+                Screen.Setup -> SetupScreen(
+                    // Kept while the home screen comes in.
+                    remember { mutableStateOf(Setup()) }.apply { state.setup?.let { value = it } }.value,
+                    state.adjustable, state.ideas, isHomeApp,
+                    SetupActions(
+                        next = viewModel::setupNext,
+                        select = viewModel::setupSelect,
+                        group = viewModel::setupGroup,
+                        night = viewModel::setupNight,
+                        hides = viewModel::setupHides,
+                        window = viewModel::setupWindow,
+                        idea = viewModel::setIdea,
+                        finish = { chooseHome -> viewModel.finishSetup(); if (chooseHome) onLeave() },
+                    ),
+                )
                 Screen.Settings -> SettingsScreen(
                     state.adjustable, state.rules, state::group,
                     onNight = viewModel::setNight,
                     onWindow = viewModel::setWindow,
+                    onHasWindow = viewModel::setHasWindow,
                     onGroup = viewModel::setGroup,
                     now = state.now, realNow = state.realNow,
                     onUndo = viewModel::undoChange,

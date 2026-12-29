@@ -1,8 +1,8 @@
 package app.calm.launcher
 
 import android.app.ActivityOptions
+import android.app.role.RoleManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
@@ -28,6 +28,7 @@ import app.calm.launcher.data.HomeStore
 import app.calm.launcher.data.PauseStore
 import app.calm.launcher.data.RealClock
 import app.calm.launcher.data.RulesStore
+import app.calm.launcher.data.SetupStore
 import app.calm.launcher.ui.LauncherScreen
 import kotlinx.coroutines.launch
 
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 LauncherViewModel(
                     repository, HomeStore(applicationContext), RulesStore(applicationContext), BackgroundStore(applicationContext),
-                    PauseStore(applicationContext),
+                    PauseStore(applicationContext), SetupStore(applicationContext),
                     realTime = realClock::now,
                 )
             }
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                 onChoosePhoto = { photoPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                 onChooseLauncher = { if (isHomeApp()) viewModel.show(Screen.Leave) else openHomeSettings() },
                 onLeave = ::openHomeSettings,
+                isHomeApp = ::isHomeApp,
             )
         }
     }
@@ -74,10 +76,7 @@ class MainActivity : ComponentActivity() {
     private fun openHomeSettings() = startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
 
     /** Choosing this launcher for the first time needs no second thought, only leaving it does. */
-    private fun isHomeApp(): Boolean {
-        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
-    }
+    private fun isHomeApp() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
 
     /** Pressing Home while already on the launcher arrives here. */
     override fun onNewIntent(intent: Intent) {

@@ -7,6 +7,7 @@ import app.calm.launcher.model.HomeLayout
 import app.calm.launcher.model.InstalledApps
 import app.calm.launcher.model.OpensToday
 import app.calm.launcher.model.Rules
+import app.calm.launcher.model.Setup
 
 // What the ViewModel needs from the phone. Tests replace these with simple fakes.
 
@@ -32,6 +33,12 @@ interface PauseSource {
     fun saveIdeas(ideas: List<String>)
     fun loadOpens(): OpensToday
     fun saveOpens(opens: OpensToday)
+}
+
+interface SetupSource {
+    /** Null once the setup is finished. */
+    fun load(): Setup?
+    fun save(setup: Setup?)
 }
 
 interface BackgroundSource {

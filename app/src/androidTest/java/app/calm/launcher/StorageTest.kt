@@ -8,11 +8,14 @@ import app.calm.launcher.data.HomeStore
 import app.calm.launcher.data.PauseStore
 import app.calm.launcher.data.RealClock
 import app.calm.launcher.data.RulesStore
+import app.calm.launcher.data.SetupStore
 import app.calm.launcher.model.OpensToday
 import app.calm.launcher.model.Group
 import app.calm.launcher.model.HomeLayout
 import app.calm.launcher.model.Hours
 import app.calm.launcher.model.Rules
+import app.calm.launcher.model.Setup
+import app.calm.launcher.model.SetupStep
 import app.calm.launcher.model.Undo
 import java.io.File
 import org.junit.After
@@ -90,6 +93,28 @@ class StorageTest {
         store.saveOpens(opens)
         assertEquals(listOf("Read", "", "Walk"), PauseStore(context).loadIdeas())
         assertEquals(opens, PauseStore(context).loadOpens())
+    }
+
+    @Test fun theSetupContinuesWhereItStopped() {
+        val setup = Setup(SetupStep.NIGHT, mapOf("a.b" to Group.SCROLLING, "c.d" to Group.NORMAL), Hours(23 * 60, 6 * 60), hidesAtNight = false, Hours(60, 120))
+        assertEquals(Setup(), SetupStore(context).load())
+        SetupStore(context).save(setup)
+        assertEquals(setup, SetupStore(context).load())
+        SetupStore(context).save(null)
+        assertEquals(null, SetupStore(context).load())
+    }
+
+    @Test fun launchersFromBeforeTheSetupNeverSeeIt() {
+        HomeStore(context).save(HomeLayout())
+        assertEquals(null, SetupStore(context).load())
+        assertEquals(null, SetupStore(context).load())
+    }
+
+    @Test fun rulesFromTheSetupAreKept() {
+        val rules = Setup(night = Hours(23 * 60, 6 * 60)).rules(emptyList())
+        RulesStore(context).save(rules)
+        assertEquals(rules, RulesStore(context).load())
+        assertEquals(Group.MESSAGING, RulesStore(context).load().group("a.b", Group.SCROLLING))
     }
 
     @Test fun unreadablePhotoIsRefused() =

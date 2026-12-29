@@ -17,6 +17,8 @@ class HomeStore(private val context: Context) : LayoutSource {
         return HomeLayout(read(DOCK), read(GRID))
     }
 
+    fun isSaved() = prefs.contains(DOCK)
+
     override fun save(layout: HomeLayout) = prefs.edit {
         putString(DOCK, layout.dock.joinToString("\n"))
         putString(GRID, layout.grid.joinToString("\n"))

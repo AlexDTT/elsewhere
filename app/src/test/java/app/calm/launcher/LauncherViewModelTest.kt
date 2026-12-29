@@ -9,6 +9,7 @@ import app.calm.launcher.data.BackgroundSource
 import app.calm.launcher.data.LayoutSource
 import app.calm.launcher.data.PauseSource
 import app.calm.launcher.data.RulesSource
+import app.calm.launcher.data.SetupSource
 import app.calm.launcher.model.AppEntry
 import app.calm.launcher.model.Background
 import app.calm.launcher.model.Group
@@ -17,6 +18,8 @@ import app.calm.launcher.model.Hours
 import app.calm.launcher.model.InstalledApps
 import app.calm.launcher.model.OpensToday
 import app.calm.launcher.model.Rules
+import app.calm.launcher.model.Setup
+import app.calm.launcher.model.SetupStep
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +45,7 @@ class LauncherViewModelTest {
     private var savedLayout = HomeLayout()
     private var savedIdeas = listOf("", "", "")
     private var savedOpens = OpensToday()
+    private var savedSetup: Setup? = null
     private var appsChanged = {}
     private val events = mutableListOf<Event>()
 
@@ -86,6 +90,10 @@ class LauncherViewModelTest {
             override fun saveIdeas(ideas: List<String>) { savedIdeas = ideas }
             override fun loadOpens() = savedOpens
             override fun saveOpens(opens: OpensToday) { savedOpens = opens }
+        },
+        object : SetupSource {
+            override fun load() = savedSetup
+            override fun save(setup: Setup?) { savedSetup = setup }
         },
         realTime = { real }, clock = { now }, io = dispatcher,
     ).also { viewModel -> CoroutineScope(dispatcher).launch { viewModel.events.collect { events += it } } }
@@ -224,6 +232,119 @@ class LauncherViewModelTest {
         assertEquals(listOf("Read", "", "Walk"), savedIdeas)
         val shown = List(3) { launcher.open(chat); (launcher.state.value.screen as Screen.Wait).idea }
         assertEquals(listOf("Read", "Walk", "Read"), shown)
+    }
+
+    @Test fun `the setup suggests apps, gives them one rule and does not come back`() {
+        savedSetup = Setup()
+        val launcher = start()
+        assertEquals(Screen.Setup, launcher.state.value.screen)
+        val setup = launcher.state.value.setup!!
+        assertEquals(listOf(chat, feed, browser), launcher.state.value.adjustable.filter(setup::isSelected))
+        launcher.setupSelect(notes, true)
+        launcher.setupSelect(browser, false)
+        launcher.setupNight(late)
+        launcher.finishSetup()
+        assertEquals(Screen.Home, launcher.state.value.screen)
+        assertEquals(null, savedSetup)
+        val rules = launcher.state.value.rules
+        assertEquals(late, rules.night)
+        val groups = listOf(notes, chat, feed, browser, clock).map(launcher.state.value::group)
+        assertEquals(listOf(Group.MESSAGING, Group.MESSAGING, Group.MESSAGING, Group.NORMAL, Group.NORMAL), groups)
+        launcher.finishSetup()
+        assertEquals(rules, savedRules)
+    }
+
+    @Test fun `apps installed after the setup follow the suggestions too`() {
+        savedSetup = Setup()
+        val launcher = start()
+        launcher.finishSetup()
+        val reddit = notes.copy(packageName = "com.reddit.frontpage")
+        installed = InstalledApps(installed.all + reddit)
+        appsChanged()
+        assertEquals(Group.MESSAGING, launcher.state.value.group(reddit))
+        assertEquals(Group.NORMAL, Rules().group(reddit.packageName, reddit.defaultGroup)) // Older launchers keep theirs.
+    }
+
+    @Test fun `leaving halfway continues the setup and applies nothing`() {
+        savedSetup = Setup()
+        start().run { setupNext(); setupNext(); setupHides(false); showHome() }
+        assertEquals(Rules(), savedRules)
+        val launcher = start()
+        assertEquals(Screen.Setup, launcher.state.value.screen)
+        assertEquals(SetupStep.NIGHT, launcher.state.value.setup?.step)
+        launcher.setupBack()
+        assertEquals(SetupStep.APPS, savedSetup?.step)
+        launcher.finishSetup()
+        now = time(23)
+        launcher.refreshTime()
+        assertTrue("Chat" in launcher.labels()) // Night hours were switched off.
+    }
+
+    @Test fun `without scrolling time, scrolling apps work like messaging ones`() {
+        val launcher = start()
+        assertFalse("Feed" in launcher.labels())
+        launcher.setHasWindow(false)
+        assertTrue(savedRules.hasWindow) // It is looser, so it asks first.
+        launcher.confirm(launcher.question().choice)
+        assertFalse(savedRules.hasWindow)
+        assertTrue("Feed" in launcher.labels())
+        launcher.open(feed)
+        assertEquals(Screen.Wait(feed), launcher.state.value.screen)
+        now = time(23)
+        launcher.refreshTime()
+        assertFalse("Feed" in launcher.labels())
+        launcher.setHasWindow(true) // Stricter, so it applies even at night.
+        assertTrue(savedRules.hasWindow)
+        assertEquals(Group.SCROLLING, launcher.state.value.group(feed))
+        launcher.undoChange(Rules.WINDOW_SWITCH)
+        assertFalse(savedRules.hasWindow)
+    }
+
+    @Test fun `scrolling time can't be turned off at night`() {
+        now = time(23)
+        val launcher = start()
+        launcher.setHasWindow(false)
+        launcher.confirm(launcher.question().choice)
+        assertTrue(savedRules.hasWindow)
+    }
+
+    @Test fun `labels chosen in the setup become the rules`() {
+        savedSetup = Setup()
+        val launcher = start()
+        assertFalse(launcher.state.value.setup!!.rules(launcher.state.value.adjustable).hasWindow)
+        launcher.setupGroup(notes, Group.SCROLLING)
+        launcher.setupGroup(chat, Group.SHORT_WAIT)
+        launcher.setupWindow(Hours(12 * 60, 13 * 60))
+        launcher.setupSelect(browser, false)
+        launcher.setupSelect(browser, true)
+        launcher.finishSetup()
+        val groups = listOf(notes, chat, browser, clock).map(launcher.state.value::group)
+        assertEquals(listOf(Group.SCROLLING, Group.SHORT_WAIT, Group.BROWSER, Group.NORMAL), groups)
+        assertTrue(savedRules.hasWindow)
+        assertTrue("Notes" in launcher.labels()) // It is 12:00.
+        now = time(14)
+        launcher.refreshTime()
+        assertFalse("Notes" in launcher.labels())
+    }
+
+    @Test fun `a tap before the apps have loaded skips nothing`() {
+        savedSetup = Setup(SetupStep.NIGHT)
+        installed = InstalledApps()
+        val launcher = start()
+        launcher.setupNext()
+        assertEquals(SetupStep.IDEAS, savedSetup?.step)
+        launcher.finishSetup()
+        assertEquals(SetupStep.IDEAS, savedSetup?.step)
+    }
+
+    @Test fun `without distracting apps the setup skips to the end`() {
+        savedSetup = Setup(SetupStep.APPS)
+        val launcher = start()
+        listOf(chat, feed, browser).forEach { launcher.setupSelect(it, false) }
+        launcher.setupNext()
+        assertEquals(SetupStep.HOME, savedSetup?.step)
+        launcher.setupBack()
+        assertEquals(SetupStep.APPS, savedSetup?.step)
     }
 
     @Test fun `newly installed apps appear`() {

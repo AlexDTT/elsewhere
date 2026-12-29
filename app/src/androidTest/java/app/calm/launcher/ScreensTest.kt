@@ -5,14 +5,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -30,6 +34,8 @@ import app.calm.launcher.model.Group
 import app.calm.launcher.model.HomeLayout
 import app.calm.launcher.model.Hours
 import app.calm.launcher.model.Rules
+import app.calm.launcher.model.Setup
+import app.calm.launcher.model.SetupStep
 import app.calm.launcher.ui.AppActions
 import app.calm.launcher.ui.CalmTheme
 import app.calm.launcher.ui.HomeScreen
@@ -39,6 +45,8 @@ import app.calm.launcher.ui.SearchScreen
 import app.calm.launcher.ui.ConfirmScreen
 import app.calm.launcher.ui.LeaveScreen
 import app.calm.launcher.ui.SettingsScreen
+import app.calm.launcher.ui.SetupActions
+import app.calm.launcher.ui.SetupScreen
 import app.calm.launcher.ui.WaitScreen
 import java.util.Date
 import org.junit.Assert.assertEquals
@@ -74,6 +82,75 @@ class ScreensTest {
         }
     }
 
+    private fun showSetup(start: SetupStep, isHome: Boolean = false): () -> Setup {
+        var setup by mutableStateOf(Setup(start))
+        rule.setContent {
+            CalmTheme {
+                SetupScreen(setup, apps, listOf("", "", ""), { isHome }, SetupActions(
+                    next = { setup = setup.next(apps) },
+                    select = { app, on -> setup = setup.select(app, on) },
+                    group = { app, group -> setup = setup.with(app, group) }, window = {},
+                    night = {}, hides = { setup = setup.copy(hidesAtNight = it) }, idea = { _, text -> events += text },
+                    finish = { events += "finish $it" },
+                ))
+            }
+        }
+        return { setup }
+    }
+
+    @Test fun setupSuggestsAppsAndLetsPeopleChangeThem() {
+        val setup = showSetup(SetupStep.APPS)
+        rule.onNodeWithText("Surf").assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithText("Maps").assertIsOff().performClick().assertIsOn()
+        assertEquals(listOf(maps), apps.filter(setup()::isSelected))
+        rule.onNodeWithText("Continue").performClick()
+        rule.onNodeWithText("Quiet nights").assertIsDisplayed()
+    }
+
+    @Test fun setupLetsPeopleLabelTheirApps() {
+        val setup = showSetup(SetupStep.APPS)
+        rule.onNodeWithText("Distracting", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Maps").performClick()
+        rule.onNodeWithText("Distracting", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Hidden except during scrolling time").performClick()
+        assertEquals(Group.SCROLLING, setup().group(maps))
+        rule.onNodeWithText("Continue").performClick()
+        rule.onNodeWithText("Scrolling time").assertIsDisplayed()
+    }
+
+    @Test fun setupIdeasAreOptional() {
+        val setup = showSetup(SetupStep.IDEAS)
+        rule.onNodeWithText("Optional", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Skip").performClick()
+        assertEquals(SetupStep.TRY, setup().step)
+    }
+
+    @Test fun scrollingTimeCanBeSwitchedOff() {
+        showSettings(Rules())
+        rule.onNodeWithText("Use scrolling time").performScrollTo().assertIsOn().performClick()
+        assertEquals(listOf("window false"), events)
+    }
+
+    @Test fun withoutScrollingTimeItsHoursAreGone() {
+        showSettings(Rules(mapOf(Rules.WINDOW_SWITCH to Rules.OFF)))
+        rule.onNodeWithText("Use scrolling time").performScrollTo().assertIsOff()
+        rule.onAllNodesWithText("From").assertCountEquals(1) // Only the night has hours.
+    }
+
+    @Test fun setupAsksForTheHomeAppOnlyWhenNeeded() {
+        showSetup(SetupStep.HOME)
+        rule.onNodeWithText("Not now").performClick()
+        rule.onNodeWithText("Choose home app").performClick()
+        assertEquals(listOf("finish false", "finish true"), events)
+    }
+
+    @Test fun setupIsReadyWhenItIsAlreadyTheHomeApp() {
+        showSetup(SetupStep.HOME, isHome = true)
+        rule.onNodeWithText("Not now").assertDoesNotExist()
+        rule.onNodeWithText("Done").performClick()
+        assertEquals(listOf("finish false"), events)
+    }
+
     private fun showSearch(shown: List<AppEntry> = apps) = rule.setContent {
         CalmTheme { SearchScreen(shown, HomeLayout(), actions, { events += "settings" }, { events += "close" }) }
     }
@@ -81,7 +158,7 @@ class ScreensTest {
     private fun showSettings(rules: Rules) = rule.setContent {
         CalmTheme {
             SettingsScreen(
-                apps, rules, { it.defaultGroup }, {}, {}, { app, group -> events += "${app.label} $group" },
+                apps, rules, { it.defaultGroup }, {}, {}, { events += "window $it" }, { app, group -> events += "${app.label} $group" },
                 now = System.currentTimeMillis(), realNow = 0, onUndo = { events += "undo $it" },
                 listOf("", "Read", ""), { index, text -> events += "idea $index $text" }, hasPhoto = false, { events += "photo" }, {}, { events += "home app" },
             )
@@ -107,6 +184,7 @@ class ScreensTest {
         rule.setContent {
             CalmTheme { WaitScreen(maps, opensToday = 3, idea = "10 push-ups", { events += "open" }, { events += "cancel" }, clock = { rule.mainClock.currentTime }) }
         }
+        rule.onNodeWithText("Take a moment").assertIsDisplayed()
         rule.onNodeWithText("Opened 3 times today").assertIsDisplayed()
         rule.onNodeWithText("10 push-ups").assertIsDisplayed()
         rule.onNodeWithText("Never mind").performClick()
@@ -330,7 +408,7 @@ class ScreensTest {
 
     @Test fun looserAppsNameTheApp() {
         showQuestion(Rules().chooseGroup(maps.packageName, Group.MESSAGING, Group.NORMAL, now = 0), maps)
-        rule.onNodeWithText("Maps will change from “Messaging” to “Always available”.").assertIsDisplayed()
+        rule.onNodeWithText("Maps will change from “Distracting” to “Always available”.").assertIsDisplayed()
         rule.onNodeWithText("Keep it as it is").assertIsDisplayed()
     }
 

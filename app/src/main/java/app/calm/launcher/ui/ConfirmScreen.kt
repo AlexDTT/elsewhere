@@ -51,12 +51,13 @@ fun ConfirmScreen(
     val change = when {
         app != null -> stringResource(R.string.confirm_app, app.label, from, to)
         choice.key == Rules.NIGHT -> stringResource(R.string.confirm_night, from, to)
+        choice.key == Rules.WINDOW_SWITCH -> stringResource(R.string.confirm_window_off)
         else -> stringResource(R.string.confirm_window, from, to)
     }
     val left = countdown(choice, clock)
     Question(stringResource(R.string.sure), change) {
         CountdownText(left, after = "", Modifier.height(100.dp))
-        MainButton(stringResource(if (app == null) R.string.keep_hours else R.string.keep_app), onKeep)
+        MainButton(stringResource(if (app == null && choice.key != Rules.WINDOW_SWITCH) R.string.keep_hours else R.string.keep_app), onKeep)
         Spacer(Modifier.height(8.dp))
         TextButton(onChange, Modifier.fillMaxWidth().height(52.dp), enabled = left == 0) {
             Text(stringResource(R.string.change), fontSize = 16.sp)
@@ -88,7 +89,7 @@ private fun Question(title: String, text: String, answers: @Composable ColumnSco
 }
 
 @Composable
-private fun MainButton(text: String, onClick: () -> Unit) = Button(
-    onClick, Modifier.fillMaxWidth().height(52.dp),
+fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = Button(
+    onClick, modifier.fillMaxWidth().height(52.dp), enabled,
     colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.Black),
 ) { Text(text, fontSize = 16.sp) }

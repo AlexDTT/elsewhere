@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import app.calm.launcher.data.AppRepository
 import app.calm.launcher.data.RulesStore
+import app.calm.launcher.data.SetupStore
 import app.calm.launcher.model.DAY_MINUTES
 import app.calm.launcher.model.Group
 import app.calm.launcher.model.Hours
@@ -41,6 +42,7 @@ class LauncherTest {
     private val nightLater get() = Rules.NIGHT to around(300, 600)
 
     private fun searchWith(group: Group, vararg hours: Pair<String, String>, check: () -> Unit) {
+        SetupStore(context).save(null)
         RulesStore(context).save(Rules(mapOf(Rules.appKey(packageName) to group.name, *hours)))
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.onNodeWithText("Search").performClick()
@@ -58,6 +60,36 @@ class LauncherTest {
     }
 
     private fun results() = rule.onAllNodesWithText(target).fetchSemanticsNodes().size - 1
+
+    /** From the first launch to the home screen, closing the launcher halfway. */
+    @Test fun theSetupRunsOnce() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            press("Start")
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Suggested").fetchSemanticsNodes().isNotEmpty() }
+            press("Continue")
+            rule.onNodeWithText("Hide them at night").assertIsDisplayed().performClick()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            rule.onNodeWithText("Hide them at night").assertIsDisplayed()
+            rule.onNodeWithText("From").assertDoesNotExist() // Still switched off.
+            press("Continue")
+            press("Skip")
+            press("Got it")
+            val ends = listOf("Not now", "Done") // Depends on whether this device already uses it as its home app.
+            rule.waitUntil(10_000) { ends.any { rule.onAllNodesWithText(it).fetchSemanticsNodes().size == 1 } }
+            press(ends.first { rule.onAllNodesWithText(it).fetchSemanticsNodes().size == 1 })
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Search").fetchSemanticsNodes().isNotEmpty() }
+        }
+        val night = RulesStore(context).load().night
+        check(night.start == night.end) { "night hours are on" }
+        ActivityScenario.launch(MainActivity::class.java).use { rule.onNodeWithText("Search").assertIsDisplayed() }
+    }
+
+    private fun press(text: String) {
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().size == 1 }
+        rule.onNodeWithText(text).performClick()
+        rule.waitForIdle()
+    }
 
     @Test fun messagingAppsWaitDuringTheDay() = searchWith(Group.MESSAGING, nightLater) {
         findTarget()

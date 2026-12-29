@@ -41,18 +41,28 @@ data class Rules(
     /** When messaging, scrolling and browser apps are hidden. */
     val night get() = hours(NIGHT, Hours(22 * 60, 7 * 60))
 
-    /** The only time scrolling apps are available. */
+    /** The only time scrolling apps are available, while [hasWindow]. */
     val window get() = hours(WINDOW, Hours(18 * 60, 19 * 60))
+
+    /** Without scrolling time, scrolling apps are treated like messaging ones. New launchers start without it. */
+    val hasWindow get() = values[WINDOW_SWITCH]?.let { it == ON } ?: (SETUP !in values)
 
     fun access(group: Group, minute: Int): Access = when (group) {
         Group.NORMAL -> Access.NORMAL
         Group.SHORT_WAIT -> Access.WAIT
         Group.MESSAGING, Group.BROWSER -> if (minute in night) Access.HIDDEN else Access.WAIT
-        Group.SCROLLING -> if (minute in window && minute !in night) Access.WAIT else Access.HIDDEN
+        Group.SCROLLING -> if ((!hasWindow || minute in window) && minute !in night) Access.WAIT else Access.HIDDEN
     }
 
     fun group(packageName: String, default: Group): Group =
-        Group.entries.find { it.name == values[appKey(packageName)] } ?: default
+        Group.entries.find { it.name == values[appKey(packageName)] } ?: starting(packageName, default)
+
+    /** After the setup, every distracting app starts with the same rule. Launchers from before it keep their own defaults. */
+    private fun starting(packageName: String, default: Group) = when {
+        SETUP !in values || default == Group.BROWSER -> default
+        default != Group.NORMAL || packageName in socialApps -> Group.MESSAGING
+        else -> Group.NORMAL
+    }
 
     /** Forgets undos whose time is over. */
     fun settled(now: Long) = copy(undo = undo.filterValues { now < it.until })
@@ -72,6 +82,9 @@ data class Rules(
     fun chooseWindow(hours: Hours, now: Long) = choose(WINDOW, window.toString(), hours.toString(), now) { before ->
         (0 until DAY_MINUTES).any { it in hours && it !in Hours.parse(before)!! }
     }
+
+    fun chooseHasWindow(on: Boolean, now: Long) =
+        choose(WINDOW_SWITCH, if (hasWindow) ON else OFF, if (on) ON else OFF, now) { before -> before == ON && !on }
 
     /** Scrolling apps have their own hours and browsers stay off the home screen, so leaving either group is looser. */
     fun chooseGroup(packageName: String, default: Group, group: Group, now: Long) =
@@ -100,6 +113,19 @@ data class Rules(
     companion object {
         const val NIGHT = "night"
         const val WINDOW = "window"
+        const val WINDOW_SWITCH = "windowSwitch"
+        const val ON = "on"
+        const val OFF = "off"
+
+        /** Present when the rules come from the setup. */
+        const val SETUP = "setup"
+
+        private val socialApps = setOf(
+            "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona", "com.snapchat.android",
+            "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill", "com.facebook.katana",
+            "com.facebook.lite", "com.twitter.android", "com.reddit.frontpage", "com.pinterest", "com.tumblr",
+            "xyz.blueskyweb.app",
+        )
 
         fun appKey(packageName: String) = "app:$packageName"
 

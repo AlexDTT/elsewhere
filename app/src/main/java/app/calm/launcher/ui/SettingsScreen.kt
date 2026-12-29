@@ -21,12 +21,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,10 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -84,6 +89,7 @@ fun SettingsScreen(
     groupOf: (AppEntry) -> Group,
     onNight: (Hours) -> Unit,
     onWindow: (Hours) -> Unit,
+    onHasWindow: (Boolean) -> Unit,
     onGroup: (AppEntry, Group) -> Unit,
     now: Long,
     realNow: Long,
@@ -107,13 +113,25 @@ fun SettingsScreen(
                 stringResource(R.string.settings_delay), Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp),
                 color = QuietInk, fontSize = 14.sp, lineHeight = 20.sp,
             )
-            HoursSetting(R.string.night, R.string.night_summary, rules.night, onNight) { undoNote(Rules.NIGHT) }
-            HoursSetting(R.string.window, R.string.window_summary, rules.window, onWindow) { undoNote(Rules.WINDOW) }
+            Heading(R.string.night)
+            Summary(if (rules.night.start == rules.night.end) R.string.night_never else R.string.night_summary)
+            Section {
+                HoursRows(rules.night, onNight)
+                undoNote(Rules.NIGHT)
+            }
+            Heading(R.string.window)
+            Summary(if (rules.hasWindow) R.string.window_summary else R.string.window_off)
+            Section {
+                ToggleRow(R.string.window_switch, rules.hasWindow, onHasWindow)
+                undoNote(Rules.WINDOW_SWITCH)
+                if (rules.hasWindow) {
+                    Separator()
+                    HoursRows(rules.window, onWindow)
+                    undoNote(Rules.WINDOW)
+                }
+            }
             Heading(R.string.ideas)
-            Text(
-                stringResource(R.string.ideas_summary), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-                color = QuietInk, fontSize = 14.sp, lineHeight = 20.sp,
-            )
+            Summary(R.string.ideas_summary)
             Section {
                 ideas.forEachIndexed { index, idea ->
                     if (index > 0) Separator()
@@ -131,9 +149,9 @@ fun SettingsScreen(
         itemsIndexed(apps, key = { _, app -> app.id }) { index, app ->
             val top = if (index == 0) CORNER else 0.dp
             val bottom = if (index == apps.lastIndex) CORNER else 0.dp
-            Section(RoundedCornerShape(top, top, bottom, bottom)) {
+            Section(shape = RoundedCornerShape(top, top, bottom, bottom)) {
                 if (index > 0) Separator(start = 72.dp)
-                AppSetting(app, groupOf(app)) { onGroup(app, it) }
+                AppSetting(app, groupOf(app), rules.hasWindow) { onGroup(app, it) }
                 undoNote(Rules.appKey(app.packageName))
             }
         }
@@ -143,14 +161,18 @@ fun SettingsScreen(
     }
 }
 
-private val CORNER = 16.dp
+val CORNER = 16.dp
 
 @Composable
-private fun Section(shape: Shape = RoundedCornerShape(CORNER), content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape).background(Ink.copy(alpha = 0.1f)), content = content)
+fun Section(
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp),
+    shape: Shape = RoundedCornerShape(CORNER),
+    content: @Composable ColumnScope.() -> Unit,
+) =
+    Column(modifier.fillMaxWidth().clip(shape).background(Ink.copy(alpha = 0.1f)), content = content)
 
 @Composable
-private fun Separator(start: Dp = 16.dp) =
+fun Separator(start: Dp = 16.dp) =
     HorizontalDivider(Modifier.padding(start = start), thickness = 0.5.dp, color = Ink.copy(alpha = 0.18f))
 
 @Composable
@@ -161,7 +183,7 @@ private fun ActionRow(@StringRes text: Int, onClick: () -> Unit) = Text(
 )
 
 @Composable
-private fun IdeaRow(saved: String, onChange: (String) -> Unit) {
+fun IdeaRow(saved: String, onChange: (String) -> Unit) {
     var text by remember { mutableStateOf(saved) }
     val style = TextStyle(color = Ink, fontSize = 16.sp, lineHeight = 24.sp)
     BasicTextField(
@@ -185,26 +207,10 @@ private fun Heading(@StringRes text: Int) =
     Text(stringResource(text), Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 6.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
-private fun HoursSetting(
-    @StringRes title: Int,
-    @StringRes summary: Int,
-    hours: Hours,
-    onChange: (Hours) -> Unit,
-    note: @Composable () -> Unit,
-) {
-    val context = LocalContext.current
-    Heading(title)
-    Text(
-        stringResource(summary), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-        color = QuietInk, fontSize = 14.sp, lineHeight = 20.sp,
-    )
-    Section {
-        TimeRow(R.string.from, context.clock(hours.start)) { context.pickTime(hours.start) { onChange(hours.copy(start = it)) } }
-        Separator()
-        TimeRow(R.string.to, context.clock(hours.end)) { context.pickTime(hours.end) { onChange(hours.copy(end = it)) } }
-        note()
-    }
-}
+private fun Summary(@StringRes text: Int) = Text(
+    stringResource(text), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+    color = QuietInk, fontSize = 14.sp, lineHeight = 20.sp,
+)
 
 @Composable
 private fun TimeRow(@StringRes label: Int, time: String, onClick: () -> Unit) {
@@ -215,7 +221,7 @@ private fun TimeRow(@StringRes label: Int, time: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AppSetting(app: AppEntry, group: Group, onGroup: (Group) -> Unit) {
+private fun AppSetting(app: AppEntry, group: Group, hasWindow: Boolean, onGroup: (Group) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         Row(
@@ -228,20 +234,50 @@ private fun AppSetting(app: AppEntry, group: Group, onGroup: (Group) -> Unit) {
                 Text(stringResource(group.title), color = if (group == Group.NORMAL) QuietInk else Ink, fontSize = 13.sp)
             }
         }
-        DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }, offset = DpOffset(16.dp, 0.dp)) {
-            Group.entries.forEach { choice ->
-                DropdownMenuItem(
-                    text = {
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            Text(stringResource(choice.title), fontSize = 16.sp)
-                            Text(stringResource(choice.summary), color = QuietInk, fontSize = 13.sp, lineHeight = 18.sp)
-                        }
-                    },
-                    onClick = { menuOpen = false; onGroup(choice) },
-                )
-            }
+        GroupMenu(menuOpen, hasWindow, { menuOpen = false }, onGroup)
+    }
+}
+
+/** The groups an app can be in, each with what it does. */
+@Composable
+fun GroupMenu(open: Boolean, hasWindow: Boolean, onClose: () -> Unit, onGroup: (Group) -> Unit) =
+    DropdownMenu(open, onDismissRequest = onClose, offset = DpOffset(16.dp, 0.dp)) {
+        Group.entries.forEach { choice ->
+            val summary = if (choice == Group.SCROLLING && !hasWindow) R.string.group_scrolling_off else choice.summary
+            DropdownMenuItem(
+                text = {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        Text(stringResource(choice.title), fontSize = 16.sp)
+                        Text(stringResource(summary), color = QuietInk, fontSize = 13.sp, lineHeight = 18.sp)
+                    }
+                },
+                onClick = { onClose(); onGroup(choice) },
+            )
         }
     }
+
+/** A setting that is on or off. */
+@Composable
+fun ToggleRow(@StringRes label: Int, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(stringResource(label), Modifier.weight(1f), fontSize = 16.sp)
+    Switch(
+        on, onCheckedChange = null,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.Black, checkedTrackColor = Ink,
+            uncheckedThumbColor = QuietInk, uncheckedTrackColor = Color.Transparent, uncheckedBorderColor = QuietInk,
+        ),
+    )
+}
+
+@Composable
+fun HoursRows(hours: Hours, onChange: (Hours) -> Unit) {
+    val context = LocalContext.current
+    TimeRow(R.string.from, context.clock(hours.start)) { context.pickTime(hours.start) { onChange(hours.copy(start = it)) } }
+    Separator()
+    TimeRow(R.string.to, context.clock(hours.end)) { context.pickTime(hours.end) { onChange(hours.copy(end = it)) } }
 }
 
 /** A stored setting in words: a time range or a group. */
@@ -250,6 +286,7 @@ fun describe(value: String): String? {
     val context = LocalContext.current
     val group = Group.entries.find { it.name == value }
     return if (group != null) stringResource(group.title)
+    else if (value == Rules.ON || value == Rules.OFF) stringResource(if (value == Rules.ON) R.string.on else R.string.off)
     else Hours.parse(value)?.let { "${context.clock(it.start)} – ${context.clock(it.end)}" }
 }
 
