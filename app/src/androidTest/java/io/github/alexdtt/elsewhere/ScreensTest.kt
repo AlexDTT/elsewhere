@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Choice
@@ -335,6 +336,8 @@ class ScreensTest {
     }
 
     @Test fun holdingAnAppInSearchPutsTheKeyboardAway() {
+        // After a key press, Android gives text fields the focus back.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         showSearch()
         rule.onNode(hasSetTextAction()).performClick().assertIsFocused()
         rule.onNodeWithContentDescription("Mail").performTouchInput { longClick() }
