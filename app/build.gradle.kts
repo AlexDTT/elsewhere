@@ -18,8 +18,8 @@ android {
         applicationId = "io.github.alexdtt.elsewhere"
         minSdk = 30
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.11"
+        versionCode = 23
+        versionName = "0.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
