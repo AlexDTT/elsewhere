@@ -120,6 +120,7 @@ fun LauncherScreen(
                     hasPhoto = state.background?.isCustom == true,
                     onChoosePhoto = onChoosePhoto,
                     onRemovePhoto = viewModel::removePhoto,
+                    onWallpaper = viewModel::useAsWallpaper,
                     onChooseLauncher = onChooseLauncher,
                     list = settingsList,
                 )

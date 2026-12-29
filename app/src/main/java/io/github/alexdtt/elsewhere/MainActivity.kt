@@ -1,10 +1,13 @@
 package io.github.alexdtt.elsewhere
 
 import android.app.ActivityOptions
+import android.app.WallpaperManager
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -95,8 +98,25 @@ class MainActivity : ComponentActivity() {
         is Event.Message -> toast(event.text)
         is Event.Open -> check(repository.open(event.app, event.from, growingFrom(event.from)))
         is Event.OpenShortcut -> check(repository.openShortcut(event.app, event.shortcut, event.from, growingFrom(event.from)))
+        is Event.Wallpaper -> openWallpaper(event.picture)
         is Event.Info -> check(repository.openInfo(event.app))
         Event.Notifications -> repository.openNotifications()
+    }
+
+    /** Android shows the picture and asks before setting it, so this needs no permission. */
+    private fun openWallpaper(picture: Uri) {
+        for (action in listOf(WallpaperManager.ACTION_CROP_AND_SET_WALLPAPER, Intent.ACTION_ATTACH_DATA)) {
+            val intent = Intent(action).setDataAndType(picture, "image/jpeg").putExtra("mimeType", "image/jpeg")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                return startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                continue
+            } catch (_: SecurityException) {
+                continue // Some phones keep this screen to themselves.
+            }
+        }
+        toast(R.string.cannot_set_wallpaper)
     }
 
     private fun check(opened: Boolean) {

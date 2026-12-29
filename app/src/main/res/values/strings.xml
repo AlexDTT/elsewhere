@@ -59,6 +59,9 @@
     <string name="background">Background</string>
     <string name="choose_photo">Choose photo</string>
     <string name="remove_photo">Use the built-in background</string>
+    <string name="use_as_wallpaper">Also use as phone wallpaper</string>
+    <string name="wallpaper_summary">Your phone shows its own wallpaper on the lock screen and behind recent apps.</string>
+    <string name="cannot_set_wallpaper">The wallpaper can\'t be changed on this phone</string>
     <string name="cannot_read_photo">This photo can\'t be used</string>
     <string name="category_money">Money</string>
     <string name="category_travel">Travel</string>

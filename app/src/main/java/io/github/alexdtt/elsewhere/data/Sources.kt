@@ -51,4 +51,7 @@ interface BackgroundSource {
     /** Returns false if the picture can't be read. */
     fun save(uri: Uri): Boolean
     fun clear()
+
+    /** A copy of the background that Android's wallpaper screen can be given, or null if it can't be made. */
+    fun shareable(): Uri?
 }

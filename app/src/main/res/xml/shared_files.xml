@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only file other apps can be given: a copy of the background, to set as wallpaper. -->
+<paths>
+    <cache-path name="wallpaper" path="wallpaper/" />
+</paths>

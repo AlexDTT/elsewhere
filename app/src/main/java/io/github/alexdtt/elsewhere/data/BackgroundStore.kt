@@ -13,6 +13,7 @@ import android.net.Uri
 import android.util.Size
 import android.view.WindowManager
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
 import io.github.alexdtt.elsewhere.model.Background
 import java.io.File
 import java.io.IOException
@@ -59,6 +60,20 @@ class BackgroundStore(private val context: Context) : BackgroundSource {
 
     override fun clear() {
         file.delete()
+    }
+
+    override fun shareable(): Uri? = try {
+        val copy = File(context.cacheDir, "wallpaper/background.jpg")
+        copy.parentFile?.mkdirs()
+        if (file.exists()) file.copyTo(copy, overwrite = true)
+        else copy.outputStream().use { out ->
+            val drawn = screen().let { builtInBackground(it.width(), it.height()) }
+            drawn.compress(Bitmap.CompressFormat.JPEG, 95, out)
+            drawn.recycle()
+        }
+        FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
+    } catch (_: IOException) {
+        null
     }
 }
 

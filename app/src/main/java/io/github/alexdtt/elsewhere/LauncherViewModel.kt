@@ -58,6 +58,7 @@ sealed interface Event {
     data class OpenShortcut(val app: AppEntry, val shortcut: Shortcut, val from: Rect?) : Event
     data class Info(val app: AppEntry) : Event
     data object Notifications : Event
+    data class Wallpaper(val picture: Uri) : Event
     data class Message(@StringRes val text: Int) : Event
 }
 
@@ -259,6 +260,13 @@ class LauncherViewModel(
         viewModelScope.launch {
             if (withContext(io) { backgroundSource.save(uri) }) loadBackground()
             else send(Event.Message(R.string.cannot_read_photo))
+        }
+    }
+
+    fun useAsWallpaper() {
+        viewModelScope.launch {
+            val picture = withContext(io) { backgroundSource.shareable() }
+            send(if (picture == null) Event.Message(R.string.cannot_set_wallpaper) else Event.Wallpaper(picture))
         }
     }
 

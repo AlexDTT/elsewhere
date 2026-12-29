@@ -99,6 +99,7 @@ fun SettingsScreen(
     hasPhoto: Boolean,
     onChoosePhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
+    onWallpaper: () -> Unit,
     onChooseLauncher: () -> Unit,
     list: LazyListState = rememberLazyListState(),
 ) {
@@ -139,10 +140,13 @@ fun SettingsScreen(
                 }
             }
             Heading(R.string.background)
+            Summary(R.string.wallpaper_summary)
             Section {
                 ActionRow(R.string.choose_photo, onChoosePhoto)
                 if (hasPhoto) Separator()
                 if (hasPhoto) ActionRow(R.string.remove_photo, onRemovePhoto)
+                Separator()
+                ActionRow(R.string.use_as_wallpaper, onWallpaper)
             }
             Heading(R.string.apps)
         }
