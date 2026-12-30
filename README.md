@@ -124,7 +124,7 @@ If an app, a game or gambling is causing real trouble in your life, please talk 
 
 You need Android 11 or newer.
 
-1. On your phone, download `elsewhere-0.14.1.apk` from the [latest release](https://github.com/AlexDTT/elsewhere/releases/latest).
+1. On your phone, download `elsewhere-0.15.0.apk` from the [latest release](https://github.com/AlexDTT/elsewhere/releases/latest).
 2. Open the file. Android may ask you to allow your browser to install apps. You can turn that off again afterwards.
 3. Open Elsewhere and follow the short setup. It asks which apps distract you, lets you label each one and ends by making Elsewhere your home app.
 
