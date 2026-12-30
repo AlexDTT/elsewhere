@@ -52,7 +52,7 @@
   </tr>
   <tr>
     <td valign="top"><strong>Your setup in a file</strong><br>Save your rules, home screen, search groups and ideas, for example for a new phone. Restoring them later follows the same rules as any looser change.</td>
-    <td valign="top"><strong>Made with screen readers in mind</strong><br>Icons can also be moved without dragging. Each new screen and the end of the pause are read aloud.</td>
+    <td valign="top"><strong>Made with screen readers in mind</strong><br>Icons can also be moved without dragging. Each new screen and the end of the pause are announced. It still needs testing with a real screen reader.</td>
   </tr>
   <tr>
     <td valign="top"><strong>A setup that does the sorting</strong><br>It suggests well-known distracting apps and sets aside the ones that surely help, such as banks and maps. You only decide about the rest.</td>
@@ -92,7 +92,7 @@ I'm sharing it because I'm surely not the only one. It should be free, private a
 | **Internet** | No permission. The app can't send anything anywhere. |
 | **Other permissions** | Two small ones. `REQUEST_DELETE_PACKAGES` lets it ask Android to uninstall an app. Android always asks you first. `EXPAND_STATUS_BAR` opens the notifications when you swipe down. It can't read them. |
 | **Your data** | It doesn't ask for contacts, location, notifications, usage history or Accessibility. |
-| **What it saves** | Your layout, rules, ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. All of it stays on your phone. |
+| **What it saves** | Your layout, rules, search groups, ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. All of it stays on your phone. |
 | **Backups** | Its data is left out of cloud backups and transfers to a new phone. You can save your setup to a file yourself, wherever you want it. |
 
 Like every home screen, it can see which apps you have installed, because it has to show them. You can check the permissions yourself in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml).
