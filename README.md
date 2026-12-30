@@ -48,11 +48,15 @@
   </tr>
   <tr>
     <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Hold an icon and drag it to where you want it. Your own photo sits behind them.</td>
-    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work.</td>
+    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Move an app to another group or rename the groups.</td>
   </tr>
   <tr>
-    <td valign="top"><strong>Your setup in a file</strong><br>Save your rules, home screen and ideas, for example for a new phone. Restoring them later follows the same rules as any looser change.</td>
-    <td valign="top"><strong>Made with screen readers in mind</strong><br>Icons can also be moved without dragging. The end of the pause is read aloud.</td>
+    <td valign="top"><strong>Your setup in a file</strong><br>Save your rules, home screen, search groups and ideas, for example for a new phone. Restoring them later follows the same rules as any looser change.</td>
+    <td valign="top"><strong>Made with screen readers in mind</strong><br>Icons can also be moved without dragging. Each new screen and the end of the pause are read aloud.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>A setup that does the sorting</strong><br>It suggests well-known distracting apps and sets aside the ones that surely help, such as banks and maps. You only decide about the rest.</td>
+    <td valign="top"><strong>Work apps too</strong><br>Apps from a work profile show with Android's own mark. They follow the same rules as your own.</td>
   </tr>
 </table>
 
@@ -63,7 +67,7 @@
 |---|---|---|
 | Always available | Opens at once | Everything not listed below |
 | Short wait | 10-second pause, never hidden | Nothing, you choose |
-| Distracting | 10-second pause, hidden at night | Social and betting apps, unless you unselect them in the setup |
+| Distracting | 10-second pause, hidden at night | Social, video, dating, shopping, news and betting apps it knows, unless you unselect them in the setup |
 | Scrolling | 10-second pause, only during scrolling time. With scrolling time off, the same as distracting | Nothing, you choose |
 | Browser | 10-second pause, hidden at night, kept off the home screen | Browsers |
 
@@ -150,6 +154,8 @@ Your build is signed with your computer's debug key, unless you make your own ke
 | Add or remove an app | Hold its icon |
 | Move an app | Hold its icon, then drag it. It can go into the dock too |
 | Use an app's shortcuts, such as a new event | Hold its icon. Distracting apps have none, so nothing skips the pause |
+| Move an app to another search group | Hold its icon in search and tap **Move to group** |
+| Rename a search group | Hold its name. Leave the name empty to get the original back |
 | Uninstall an app | Hold its icon and tap **Uninstall**. Apps that came with the phone don't have this |
 | Change an app's notifications | Hold its icon and tap **App info** |
 | Open the settings | Hold an empty part of the home screen |
