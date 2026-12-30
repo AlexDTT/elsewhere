@@ -3,6 +3,7 @@ package io.github.alexdtt.elsewhere.ui
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,10 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -54,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import io.github.alexdtt.elsewhere.R
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Group
+import io.github.alexdtt.elsewhere.model.Guess
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
@@ -185,25 +190,55 @@ private fun Point(title: Int, text: Int) = Column(Modifier.padding(bottom = 20.d
     Text(stringResource(text), Modifier.padding(top = 2.dp), color = QuietInk, fontSize = 15.sp, lineHeight = 22.sp)
 }
 
-/** Suggested apps come first. They keep their place when tapped. */
+/** Apps keep their place when tapped. The ones that surely don't distract are folded away, but can still be selected. */
 @Composable
 private fun AppChoice(setup: Setup, apps: List<AppEntry>, actions: SetupActions) {
-    val (suggested, others) = remember(apps) { apps.partition(Setup::isSuggested) }
+    val guesses = remember(apps) { apps.groupBy(Setup::guess) }
+    val calm = guesses[Guess.CALM].orEmpty()
+    var showsCalm by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize()) {
-        for ((heading, part) in listOf(R.string.setup_suggested to suggested, R.string.setup_others to others)) {
-            if (part.isEmpty()) continue
-            item(key = heading) {
-                Text(stringResource(heading), Modifier.padding(start = 4.dp, bottom = 8.dp), color = QuietInk, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-            itemsIndexed(part, key = { _, app -> app.id }) { index, app ->
-                val top = if (index == 0) CORNER else 0.dp
-                val bottom = if (index == part.lastIndex) CORNER else 0.dp
-                Section(Modifier.padding(bottom = if (index == part.lastIndex) 20.dp else 0.dp), RoundedCornerShape(top, top, bottom, bottom)) {
-                    if (index > 0) Separator(start = 72.dp)
-                    AppChoiceRow(app, setup.group(app), { actions.select(app, it) }, { actions.group(app, it) })
-                }
+        fun heading(text: Int) = item(key = text) {
+            Text(
+                stringResource(text), Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() },
+                color = QuietInk, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            )
+        }
+        fun rows(part: List<AppEntry>, isFirst: Boolean = true) = itemsIndexed(part, key = { _, app -> app.id }) { index, app ->
+            val top = if (isFirst && index == 0) CORNER else 0.dp
+            val bottom = if (index == part.lastIndex) CORNER else 0.dp
+            Section(Modifier.padding(bottom = if (index == part.lastIndex) 20.dp else 0.dp), RoundedCornerShape(top, top, bottom, bottom)) {
+                if (!isFirst || index > 0) Separator(start = 72.dp)
+                AppChoiceRow(app, setup.group(app), { actions.select(app, it) }, { actions.group(app, it) })
             }
         }
+        for ((title, guess) in listOf(R.string.setup_suggested to Guess.DISTRACTING, R.string.setup_decide to Guess.UNSURE)) {
+            val part = guesses[guess] ?: continue
+            heading(title)
+            rows(part)
+        }
+        if (calm.isEmpty()) return@LazyColumn
+        heading(R.string.setup_calm)
+        item(key = Guess.CALM) {
+            val bottom = if (showsCalm) 0.dp else CORNER
+            Section(Modifier.padding(bottom = if (showsCalm) 0.dp else 20.dp), RoundedCornerShape(CORNER, CORNER, bottom, bottom)) {
+                CalmRow(calm, showsCalm) { showsCalm = !showsCalm }
+            }
+        }
+        if (showsCalm) rows(calm, isFirst = false)
+    }
+}
+
+/** Stands for all the apps nobody has to think about. Tapping it shows them. */
+@Composable
+private fun CalmRow(apps: List<AppEntry>, isOpen: Boolean, onClick: () -> Unit) {
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, tween(240), label = "arrow")
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.padding(end = 14.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) { apps.take(3).forEach { AppIcon(it, 30.dp) } }
+        Text(pluralStringResource(R.plurals.setup_calm_apps, apps.size, apps.size), Modifier.weight(1f), fontSize = 16.sp)
+        Text("▾", Modifier.graphicsLayer { rotationZ = turn }.clearAndSetSemantics {}, color = QuietInk, fontSize = 16.sp)
     }
 }
 

@@ -22,6 +22,7 @@ import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SHORTCUT_COUNT
 import io.github.alexdtt.elsewhere.model.Shortcut
+import io.github.alexdtt.elsewhere.model.isCalmApp
 
 /** Reads and opens the installed apps through Android's launcher API. */
 class AppRepository(private val context: Context) : AppSource {
@@ -37,6 +38,7 @@ class AppRepository(private val context: Context) : AppSource {
             .map {
                 val name = it.componentName.packageName
                 val isSystemApp = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
+                val category = Category.of(name, it.applicationInfo.category, isSystemApp)
                 AppEntry(
                     label = it.label.toString(),
                     packageName = name,
@@ -44,8 +46,9 @@ class AppRepository(private val context: Context) : AppSource {
                     icon = renderIcon(it.getIcon(0), iconSize),
                     defaultGroup = Rules.defaultGroup(name, name in browsers),
                     isProtected = name in essential,
-                    category = Category.of(name, it.applicationInfo.category, isSystemApp),
+                    category = category,
                     canUninstall = !isSystemApp,
+                    isCalm = isCalmApp(name, category, it.applicationInfo.category),
                 )
             }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })

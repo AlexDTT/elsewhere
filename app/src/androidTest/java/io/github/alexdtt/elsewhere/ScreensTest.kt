@@ -136,7 +136,7 @@ class ScreensTest {
         assertEquals(listOf("uninstall Notes"), events)
     }
 
-    private fun showSetup(start: SetupStep, isHome: Boolean = false): () -> Setup {
+    private fun showSetup(start: SetupStep, isHome: Boolean = false, apps: List<AppEntry> = this.apps): () -> Setup {
         var setup by mutableStateOf(Setup(start))
         rule.setContent {
             CalmTheme {
@@ -159,6 +159,15 @@ class ScreensTest {
         assertEquals(listOf(maps), apps.filter(setup()::isSelected))
         rule.onNodeWithText("Continue").performClick()
         rule.onNodeWithText("Quiet nights").assertIsDisplayed()
+    }
+
+    @Test fun setupFoldsAwayTheAppsThatSurelyHelp() {
+        val setup = showSetup(SetupStep.APPS, apps = apps + listOf("Bank", "Sums").map { fakeApp(it).copy(isCalm = true) })
+        rule.onNodeWithText("You decide").assertIsDisplayed()
+        rule.onNodeWithText("Bank").assertDoesNotExist()
+        rule.onNodeWithText("2 apps that help you").performScrollTo().performClick()
+        rule.onNodeWithText("Bank").performScrollTo().assertIsOff().performClick().assertIsOn()
+        assertTrue(setup().changed.isNotEmpty())
     }
 
     @Test fun setupLetsPeopleLabelTheirApps() {

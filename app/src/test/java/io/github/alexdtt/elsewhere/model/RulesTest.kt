@@ -118,4 +118,11 @@ class RulesTest {
         assertFalse(rules.chooseGroup("a.b", Group.NORMAL, Group.SHORT_WAIT, now).isLooser)
         assertTrue(rules.chooseGroup(betting, group, Group.NORMAL, now).isLooser)
     }
+
+    @Test fun `the longer list only counts for setups made with it`() {
+        val youtube = "com.google.android.youtube"
+        assertEquals(Group.MESSAGING, Rules(mapOf(Rules.SETUP to Rules.LONG_LIST)).group(youtube, Group.NORMAL))
+        assertEquals(Group.NORMAL, Rules(mapOf(Rules.SETUP to "done")).group(youtube, Group.NORMAL))
+        assertEquals(Group.NORMAL, Rules().group(youtube, Group.NORMAL))
+    }
 }

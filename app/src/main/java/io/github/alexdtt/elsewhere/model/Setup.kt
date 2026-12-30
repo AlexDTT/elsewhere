@@ -3,6 +3,9 @@ package io.github.alexdtt.elsewhere.model
 /** The screens shown once, the first time the launcher opens. */
 enum class SetupStep { WELCOME, APPS, NIGHT, IDEAS, TRY, HOME }
 
+/** How sure the setup is about an app. Only the ones in the middle need a decision. */
+enum class Guess { DISTRACTING, UNSURE, CALM }
+
 /** What was chosen in the setup so far. No rule applies before it is finished. */
 data class Setup(
     val step: SetupStep = SetupStep.WELCOME,
@@ -41,10 +44,14 @@ data class Setup(
     }
 
     companion object {
-        private val suggestions = Rules(mapOf(Rules.SETUP to "done"))
+        private val suggestions = Rules(mapOf(Rules.SETUP to Rules.LONG_LIST))
 
         private fun suggested(app: AppEntry) = suggestions.group(app.packageName, app.defaultGroup)
 
-        fun isSuggested(app: AppEntry) = suggested(app) != Group.NORMAL
+        fun guess(app: AppEntry) = when {
+            suggested(app) != Group.NORMAL -> Guess.DISTRACTING
+            app.isCalm -> Guess.CALM
+            else -> Guess.UNSURE
+        }
     }
 }

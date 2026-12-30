@@ -91,7 +91,12 @@
     <string name="setup_apps">Which apps distract you?</string>
     <string name="setup_apps_text">Select the ones you open too often. Tap a label to choose what happens to that app.</string>
     <string name="setup_suggested">Suggested</string>
-    <string name="setup_others">Your other apps</string>
+    <string name="setup_decide">You decide</string>
+    <string name="setup_calm">Fine as they are</string>
+    <plurals name="setup_calm_apps">
+        <item quantity="one">%d app that helps you</item>
+        <item quantity="other">%d apps that help you</item>
+    </plurals>
     <string name="setup_night_text">The apps you chose are hidden during these hours. Their notifications still arrive.</string>
     <string name="setup_hide">Hide them at night</string>
     <string name="setup_ideas">What would you rather do?</string>

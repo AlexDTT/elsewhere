@@ -90,7 +90,13 @@
     <string name="setup_apps">Que apps distraem mais?</string>
     <string name="setup_apps_text">Selecione as que abre demasiadas vezes. Toque na etiqueta para escolher o que acontece a essa app.</string>
     <string name="setup_suggested">Sugeridas</string>
-    <string name="setup_others">As suas outras apps</string>
+    <string name="setup_decide">Decida você</string>
+    <string name="setup_calm">Estão bem como estão</string>
+    <plurals name="setup_calm_apps">
+        <item quantity="one">%d app que ajuda</item>
+        <item quantity="many">%d apps que ajudam</item>
+        <item quantity="other">%d apps que ajudam</item>
+    </plurals>
     <string name="setup_night_text">As apps que escolheu ficam escondidas neste horário. As notificações continuam a chegar.</string>
     <string name="setup_hide">Esconder à noite</string>
     <string name="setup_ideas">O que preferia fazer?</string>

@@ -57,10 +57,14 @@ data class Rules(
     fun group(packageName: String, default: Group): Group =
         Group.entries.find { it.name == values[appKey(packageName)] } ?: starting(packageName, default)
 
-    /** After the setup, every distracting app starts with the same rule. Launchers from before it keep their own defaults. */
+    /**
+     * After the setup, every distracting app starts with the same rule. Launchers from before it keep their own defaults.
+     * So do those set up before the longer list, or an update would make apps stricter on its own.
+     */
     private fun starting(packageName: String, default: Group) = when {
         SETUP !in values || default == Group.BROWSER -> default
         default != Group.NORMAL || packageName in socialApps -> Group.MESSAGING
+        values[SETUP] == LONG_LIST && packageName.lowercase() in moreDistractingApps -> Group.MESSAGING
         else -> Group.NORMAL
     }
 
@@ -120,11 +124,29 @@ data class Rules(
         /** Present when the rules come from the setup. */
         const val SETUP = "setup"
 
+        /** The value of [SETUP] when [moreDistractingApps] were suggested too. */
+        const val LONG_LIST = "2"
+
         private val socialApps = setOf(
             "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona", "com.snapchat.android",
             "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill", "com.facebook.katana",
             "com.facebook.lite", "com.twitter.android", "com.reddit.frontpage", "com.pinterest", "com.tumblr",
             "xyz.blueskyweb.app",
+        )
+
+        private val moreDistractingApps = setOf(
+            // Dating
+            "com.tinder", "com.bumble.app", "com.badoo.mobile", "co.hinge.app", "com.grindrapp.android", "com.okcupid.okcupid",
+            "com.ftw_and_co.happn", "com.pof.android",
+            // Shopping
+            "com.zzkko", "com.einnovation.temu", "com.alibaba.aliexpresshd", "com.amazon.mshop.android.shopping", "com.ebay.mobile",
+            "fr.vinted", "com.contextlogic.wish", "de.zalando.mobile", "com.asos.app",
+            // News
+            "com.google.android.apps.magazines", "flipboard.app", "com.microsoft.amp.apps.bingnews", "com.cnn.mobile.android.phone",
+            "bbc.mobile.news.ww", "com.guardian", "com.nytimes.android",
+            // Endless feeds
+            "com.google.android.youtube", "com.bereal.ft", "com.kwai.video", "com.quora.android", "com.ninegag.android.app",
+            "com.vkontakte.android", "com.bd.nproject",
         )
 
         fun appKey(packageName: String) = "app:$packageName"

@@ -2,6 +2,8 @@ package io.github.alexdtt.elsewhere.model
 
 import android.content.pm.ApplicationInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CategoryTest {
@@ -17,6 +19,21 @@ class CategoryTest {
         check(Category.WORK, "com.google.android.gm", "com.microsoft.office.word", "notion.id")
         check(Category.TOOLS, "com.android.chrome", "com.brave.browser", "com.google.android.apps.nbu.files", "com.authy.authy")
         check(Category.PLAY, "com.chess", "com.sofascore.results")
+    }
+
+    private fun isCalm(name: String, declared: Int = ApplicationInfo.CATEGORY_UNDEFINED) =
+        isCalmApp(name, Category.of(name, declared, isSystemApp = false), declared)
+
+    @Test fun `useful apps are calm and unknown ones are not`() {
+        for (name in listOf("pt.novobanco.app", "com.android.calculator2", "com.waze", "com.spotify.music", "com.google.android.contacts"))
+            assertTrue(name, isCalm(name))
+        for (name in listOf("a.b", "com.whatsapp", "com.google.android.youtube", "tv.twitch.android.app")) assertFalse(name, isCalm(name))
+    }
+
+    @Test fun `a game or a feed is never calm just because of its name`() {
+        assertFalse(isCalm("com.bankheist.play", ApplicationInfo.CATEGORY_GAME))
+        assertFalse(isCalm("com.travel.booking.social", ApplicationInfo.CATEGORY_SOCIAL))
+        assertTrue(isCalm("a.b", ApplicationInfo.CATEGORY_AUDIO))
     }
 
     @Test fun `unknown apps use what they declare`() {

@@ -14,6 +14,8 @@ data class AppEntry(
     val category: Category = Category.OTHER,
     /** Apps that came with the phone can't be uninstalled. */
     val canUninstall: Boolean = false,
+    /** Surely not distracting, so the setup doesn't ask about it. */
+    val isCalm: Boolean = false,
 ) {
     val id: String = "$packageName/$activityName"
 }
