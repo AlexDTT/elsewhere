@@ -1,6 +1,7 @@
 package io.github.alexdtt.elsewhere.ui
 
 import android.graphics.Rect
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,7 +54,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -159,6 +162,18 @@ fun AppIcon(app: AppEntry, size: Dp, description: String? = null) {
     )
 }
 
+/** A screen reader says [title] when this comes on screen. */
+@Composable
+fun Modifier.announced(@StringRes title: Int) = announced(stringResource(title))
+
+/** Names a text field, also once something is typed in it. */
+fun Modifier.labelled(name: String) = semantics { contentDescription = name }
+
+fun Modifier.announced(title: String) = semantics { paneTitle = title }
+
+/** Its mark on the icon can't be heard, so a work app is read out with the name Android gives it. */
+fun Modifier.spokenAs(app: AppEntry) = if (app.profile == null) this else semantics { contentDescription = app.spoken }
+
 /** An app as it looks on the home screen: its icon with the name below. */
 @Composable
 fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier: Modifier = Modifier, drag: HomeDrag? = null) =
@@ -167,7 +182,7 @@ fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier
             AppIcon(app, 60.dp)
             Text(
                 app.label,
-                Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp),
+                Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp).spokenAs(app),
                 style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, shadow = TextShadow),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

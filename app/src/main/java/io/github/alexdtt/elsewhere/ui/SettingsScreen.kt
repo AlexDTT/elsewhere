@@ -111,7 +111,7 @@ fun SettingsScreen(
     val undoNote: @Composable (String) -> Unit = { key ->
         rules.undo[key]?.let { UndoNote(it, ends = now + it.until - realNow) { onUndo(key) } }
     }
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize().announced(R.string.settings).safeDrawingPadding()) {
         item {
             Text(stringResource(R.string.settings), Modifier.padding(20.dp).semantics { heading() }, fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold)
             Section { ActionRow(R.string.choose_launcher, onChooseLauncher) }
@@ -251,7 +251,7 @@ private fun Summary(@StringRes text: Int) = Text(
 
 @Composable
 private fun TimeRow(@StringRes label: Int, time: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(stringResource(label), Modifier.weight(1f), fontSize = 16.sp)
         Text(time, color = QuietInk, fontSize = 16.sp)
     }
@@ -262,12 +262,12 @@ private fun AppSetting(app: AppEntry, group: Group, hasWindow: Boolean, onGroup:
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().clickable { menuOpen = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.DropdownList) { menuOpen = true }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppIcon(app, 40.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                Text(app.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(app.label, Modifier.spokenAs(app), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(group.title), color = if (group == Group.NORMAL) QuietInk else Ink, fontSize = 13.sp)
             }
         }

@@ -91,7 +91,7 @@ fun LeaveScreen(onStay: () -> Unit, onLeave: () -> Unit) =
 
 @Composable
 private fun Question(title: String, text: String, answers: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+    Modifier.fillMaxSize().announced(title).safeDrawingPadding().padding(32.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
 ) {

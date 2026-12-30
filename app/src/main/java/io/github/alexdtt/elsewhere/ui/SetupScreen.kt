@@ -49,6 +49,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -154,7 +156,7 @@ fun SetupScreen(
 /** Where in the setup this is. The current dot is wider. */
 @Composable
 private fun Dots(count: Int, current: Int) = Row(
-    Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    Modifier.fillMaxWidth().labelled(stringResource(R.string.setup_step, current + 1, count)).padding(top = 20.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
 ) {
     repeat(count) { index ->
         val width by animateDpAsState(if (index == current) 20.dp else 6.dp, tween(260), label = "dot")
@@ -172,7 +174,7 @@ private fun Page(
     scrolls: Boolean = true,
     other: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
-) = Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+) = Column(Modifier.fillMaxSize().announced(title).padding(horizontal = 24.dp)) {
     Text(stringResource(title), Modifier.padding(top = 32.dp).semantics { heading() }, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
     if (text != null) Text(stringResource(text), Modifier.padding(top = 12.dp), color = QuietInk, fontSize = 16.sp, lineHeight = 23.sp)
     Column(
@@ -233,7 +235,9 @@ private fun AppChoice(setup: Setup, apps: List<AppEntry>, actions: SetupActions)
 private fun CalmRow(apps: List<AppEntry>, isOpen: Boolean, onClick: () -> Unit) {
     val turn by animateFloatAsState(if (isOpen) 180f else 0f, tween(240), label = "arrow")
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (isOpen) collapse { onClick(); true } else expand { onClick(); true } }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.padding(end = 14.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) { apps.take(3).forEach { AppIcon(it, 30.dp) } }
@@ -249,7 +253,7 @@ private fun AppChoiceRow(app: AppEntry, group: Group, onSelect: (Boolean) -> Uni
 ) {
     AppIcon(app, 40.dp)
     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-        Text(app.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(app.label, Modifier.spokenAs(app), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (group != Group.NORMAL) GroupLabel(group, onGroup)
     }
     Checkbox(
@@ -263,7 +267,7 @@ private fun AppChoiceRow(app: AppEntry, group: Group, onSelect: (Boolean) -> Uni
 private fun GroupLabel(group: Group, onGroup: (Group) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clickable { menuOpen = true }.padding(top = 4.dp, bottom = 6.dp, end = 12.dp)) {
+        Row(Modifier.clickable(role = Role.DropdownList) { menuOpen = true }.padding(top = 4.dp, bottom = 6.dp, end = 12.dp)) {
             Text(stringResource(group.title), color = QuietInk, fontSize = 14.sp)
             Text("▾", Modifier.padding(start = 4.dp).clearAndSetSemantics {}, color = QuietInk, fontSize = 14.sp)
         }

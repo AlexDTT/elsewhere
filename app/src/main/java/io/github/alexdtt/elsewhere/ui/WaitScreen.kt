@@ -56,7 +56,7 @@ fun WaitScreen(
 ) {
     val left = countdown(app.id, clock)
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+        Modifier.fillMaxSize().announced(R.string.wait_title).safeDrawingPadding().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -80,7 +80,7 @@ fun WaitScreen(
 @Composable
 fun ColumnScope.Pause(app: AppEntry, opensToday: Int, idea: String?, left: Int) {
     AppIcon(app, 60.dp)
-    Text(app.label, Modifier.padding(top = 12.dp), fontSize = 18.sp)
+    Text(app.label, Modifier.padding(top = 12.dp).spokenAs(app), fontSize = 18.sp)
     if (opensToday > 0) Text(
         pluralStringResource(R.plurals.opened_today, opensToday, opensToday),
         Modifier.padding(top = 4.dp), color = QuietInk, fontSize = 14.sp, lineHeight = 20.sp,

@@ -154,7 +154,7 @@ private fun Dock(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions, 
         apps.forEach { app ->
             key(app.id) {
                 AppItem(app, layout, actions, Modifier.inPlace(app, drag).clip(RoundedCornerShape(percent = 20)), drag) {
-                    AppIcon(app, 60.dp, description = app.label)
+                    AppIcon(app, 60.dp, description = app.spoken)
                 }
             }
         }
