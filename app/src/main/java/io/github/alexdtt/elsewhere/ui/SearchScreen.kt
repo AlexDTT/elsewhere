@@ -56,7 +56,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -113,14 +115,19 @@ fun SearchScreen(
     val results = remember(apps, query) { searchByLabel(apps, query) { it.label } }
     val groups = remember(apps, searchGroups.moved) { apps.groupBy(searchGroups::of).toSortedMap() }
     var renaming by remember { mutableStateOf<Category?>(null) }
+    val focus = LocalFocusManager.current
+    val rename: (Category) -> Unit = {
+        focus.clearFocus() // Or the keyboard would stay for the search field afterwards.
+        renaming = it
+    }
     val nameOf: @Composable (Category) -> String = { searchGroups.names[it] ?: stringResource(it.title) }
     val actions = actions.copy(groups = GroupChoice(searchGroups::of, nameOf, onMove))
-    LaunchedEffect(groups.keys) { if (openGroup !in groups) openGroup = null } // Its last app was moved away.
+    LaunchedEffect(groups.keys) { openGroup = openGroup?.takeIf { it in groups } } // Its last app was moved away.
     BackHandler(enabled = query.isNotEmpty() || openGroup != null) {
         if (query.isNotEmpty()) query = "" else openGroup = null
     }
 
-    Column(Modifier.fillMaxSize().pullDown(onDrag, onClose).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().announced(R.string.search).pullDown(onDrag, onClose).safeDrawingPadding()) {
         SearchField(query, { query = it }) {
             if (query.isNotBlank()) results.firstOrNull()?.let { actions.open(it, null) }
         }
@@ -134,15 +141,15 @@ fun SearchScreen(
             },
             label = "group",
         ) { group ->
-            if (group == null) Groups(groups, groupsList, layout, actions, nameOf, { renaming = it }, onOpen = { category, at ->
+            if (group == null) Groups(groups, groupsList, layout, actions, nameOf, rename, onOpen = { category, at ->
                 if (!area.isEmpty) tile = TransformOrigin((at.x - area.left) / area.width, (at.y - area.top) / area.height)
                 openGroup = category
             }, onSettings)
             // Apps take their own taps, so only the empty places close the group.
-            else Column(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
+            else Column(Modifier.fillMaxSize().announced(nameOf(group)).pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
                 Text(
                     nameOf(group),
-                    Modifier.padding(start = 16.dp, end = 16.dp).renamed { renaming = group }.padding(horizontal = 8.dp).padding(bottom = 8.dp)
+                    Modifier.padding(start = 16.dp, end = 16.dp).renamed { rename(group) }.padding(horizontal = 8.dp).padding(bottom = 8.dp)
                         .semantics { heading() },
                     fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
@@ -167,7 +174,6 @@ private fun Modifier.renamed(onRename: () -> Unit) = combinedClickable(
 private fun RenameDialog(name: String, original: String, onClose: () -> Unit, onRename: (String) -> Unit) {
     var text by remember { mutableStateOf(TextFieldValue(name, TextRange(name.length))) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     fun save() {
         onRename(text.text)
         onClose()
@@ -179,7 +185,7 @@ private fun RenameDialog(name: String, original: String, onClose: () -> Unit, on
         title = { Text(stringResource(R.string.group_name), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             BasicTextField(
-                text, { if (it.text.length <= SearchGroups.NAME_LENGTH) text = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                text, { if (it.text.length <= SearchGroups.NAME_LENGTH) text = it }, Modifier.fillMaxWidth().focusRequester(focus).labelled(stringResource(R.string.group_name)),
                 singleLine = true, textStyle = fieldStyle, cursorBrush = SolidColor(Ink),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { save() }),
@@ -189,6 +195,7 @@ private fun RenameDialog(name: String, original: String, onClose: () -> Unit, on
                     field()
                 }
             }
+            LaunchedEffect(Unit) { focus.requestFocus() } // In here, because the window comes a moment after this function.
         },
         confirmButton = { TextButton(::save) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel), color = QuietInk) } },
@@ -199,7 +206,7 @@ private fun RenameDialog(name: String, original: String, onClose: () -> Unit, on
 private fun SearchField(query: String, onChange: (String) -> Unit, onGo: () -> Unit) = BasicTextField(
     query,
     onValueChange = onChange,
-    modifier = Modifier.fillMaxWidth().padding(16.dp),
+    modifier = Modifier.fillMaxWidth().padding(16.dp).labelled(stringResource(R.string.search)),
     singleLine = true,
     textStyle = fieldStyle,
     cursorBrush = SolidColor(Ink),
@@ -246,7 +253,7 @@ private fun Groups(
         Column(
             Modifier.onGloballyPositioned { middle = it.boundsInRoot().center }
                 .combinedClickable(
-                    interactionSource = null, indication = null, onLongClickLabel = stringResource(R.string.rename),
+                    interactionSource = null, indication = null, role = Role.Button, onLongClickLabel = stringResource(R.string.rename),
                     onLongClick = { onRename(category) }, onClick = { onOpen(category, middle) },
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -273,7 +280,7 @@ private fun GroupTile(apps: List<AppEntry>, layout: HomeLayout, actions: AppActi
         Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).background(Ink.copy(alpha = 0.14f)).padding(14.dp),
     ) { index ->
         if (index < large.size) {
-            AppItem(large[index], layout, actions) { AppIcon(large[index], 54.dp, description = large[index].label) }
+            AppItem(large[index], layout, actions) { AppIcon(large[index], 54.dp, description = large[index].spoken) }
         } else {
             Pairs(small.size, Modifier.size(54.dp)) { AppIcon(small[it], 24.dp) }
         }

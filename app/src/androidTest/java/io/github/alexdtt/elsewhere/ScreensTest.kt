@@ -408,10 +408,12 @@ class ScreensTest {
     }
 
     @Test fun aGroupCanBeRenamedAndGetsItsNameBack() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         showSearch(listOf(fakeApp("Tool").copy(category = Category.TOOLS)))
         rule.onNodeWithText("Tools").performTouchInput { longClick() }
         rule.onNode(hasSetTextAction() and isFocused()).performTextInput("Handy")
         rule.onNodeWithText("Save").performClick()
+        rule.onNode(hasSetTextAction()).assertIsNotFocused()
         rule.onNodeWithText("Handy").performTouchInput { longClick() }
         rule.onNode(hasSetTextAction() and isFocused()).performTextClearance()
         rule.onNodeWithText("Save").performClick()
