@@ -9,8 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +35,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
@@ -54,16 +59,21 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.alexdtt.elsewhere.R
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.searchByLabel
 
 private val fieldStyle = TextStyle(color = Ink, fontSize = 17.sp, lineHeight = 24.sp)
@@ -88,8 +98,11 @@ fun SearchScreen(
     apps: List<AppEntry>,
     layout: HomeLayout,
     actions: AppActions,
+    searchGroups: SearchGroups,
     onSettings: () -> Unit,
     onClose: () -> Unit,
+    onMove: (AppEntry, Category) -> Unit,
+    onRename: (Category, String) -> Unit,
     onDrag: Drag = {},
 ) {
     var query by remember { mutableStateOf("") }
@@ -98,7 +111,11 @@ fun SearchScreen(
     var area by remember { mutableStateOf(Rect.Zero) }
     var tile by remember { mutableStateOf(TransformOrigin.Center) }
     val results = remember(apps, query) { searchByLabel(apps, query) { it.label } }
-    val groups = remember(apps) { apps.groupBy { it.category }.toSortedMap() }
+    val groups = remember(apps, searchGroups.moved) { apps.groupBy(searchGroups::of).toSortedMap() }
+    var renaming by remember { mutableStateOf<Category?>(null) }
+    val nameOf: @Composable (Category) -> String = { searchGroups.names[it] ?: stringResource(it.title) }
+    val actions = actions.copy(groups = GroupChoice(searchGroups::of, nameOf, onMove))
+    LaunchedEffect(groups.keys) { if (openGroup !in groups) openGroup = null } // Its last app was moved away.
     BackHandler(enabled = query.isNotEmpty() || openGroup != null) {
         if (query.isNotEmpty()) query = "" else openGroup = null
     }
@@ -117,20 +134,65 @@ fun SearchScreen(
             },
             label = "group",
         ) { group ->
-            if (group == null) Groups(groups, groupsList, layout, actions, onOpen = { category, at ->
+            if (group == null) Groups(groups, groupsList, layout, actions, nameOf, { renaming = it }, onOpen = { category, at ->
                 if (!area.isEmpty) tile = TransformOrigin((at.x - area.left) / area.width, (at.y - area.top) / area.height)
                 openGroup = category
             }, onSettings)
             // Apps take their own taps, so only the empty places close the group.
             else Column(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
                 Text(
-                    stringResource(group.title), Modifier.padding(start = 24.dp, bottom = 8.dp).semantics { heading() },
-                    fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
+                    nameOf(group),
+                    Modifier.padding(start = 16.dp, end = 16.dp).renamed { renaming = group }.padding(horizontal = 8.dp).padding(bottom = 8.dp)
+                        .semantics { heading() },
+                    fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 AppGrid(groups[group].orEmpty(), layout, actions)
             }
         }
     }
+    renaming?.let { group ->
+        RenameDialog(searchGroups.names[group].orEmpty(), stringResource(group.title), onClose = { renaming = null }) { onRename(group, it) }
+    }
+}
+
+/** Holding a group's name changes it. A tap does nothing here, so it doesn't close the group by accident. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.renamed(onRename: () -> Unit) = combinedClickable(
+    interactionSource = null, indication = null, onLongClickLabel = stringResource(R.string.rename), onLongClick = onRename, onClick = {},
+)
+
+/** The original name shows when the field is empty, which is also how to get it back. */
+@Composable
+private fun RenameDialog(name: String, original: String, onClose: () -> Unit, onRename: (String) -> Unit) {
+    var text by remember { mutableStateOf(TextFieldValue(name, TextRange(name.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun save() {
+        onRename(text.text)
+        onClose()
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = Panel,
+        shape = RoundedCornerShape(26.dp),
+        title = { Text(stringResource(R.string.group_name), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            BasicTextField(
+                text, { if (it.text.length <= SearchGroups.NAME_LENGTH) text = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true, textStyle = fieldStyle, cursorBrush = SolidColor(Ink),
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+            ) { field ->
+                Box(Modifier.background(Ink.copy(alpha = 0.1f), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (text.text.isEmpty()) Text(original, color = QuietInk, style = fieldStyle)
+                    field()
+                }
+            }
+        },
+        confirmButton = { TextButton(::save) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel), color = QuietInk) } },
+    )
 }
 
 @Composable
@@ -161,12 +223,15 @@ private fun AppGrid(apps: List<AppEntry>, layout: HomeLayout, actions: AppAction
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Groups(
     groups: Map<Category, List<AppEntry>>,
     list: LazyGridState,
     layout: HomeLayout,
     actions: AppActions,
+    nameOf: @Composable (Category) -> String,
+    onRename: (Category) -> Unit,
     /** The second value is the middle of the group's tile on screen. */
     onOpen: (Category, Offset) -> Unit,
     onSettings: () -> Unit,
@@ -180,13 +245,16 @@ private fun Groups(
         var middle by remember { mutableStateOf(Offset.Zero) }
         Column(
             Modifier.onGloballyPositioned { middle = it.boundsInRoot().center }
-                .clickable(interactionSource = null, indication = null) { onOpen(category, middle) },
+                .combinedClickable(
+                    interactionSource = null, indication = null, onLongClickLabel = stringResource(R.string.rename),
+                    onLongClick = { onRename(category) }, onClick = { onOpen(category, middle) },
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             GroupTile(groups.getValue(category), layout, actions)
             Text(
-                stringResource(category.title), Modifier.padding(top = 6.dp),
-                fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 1,
+                nameOf(category), Modifier.padding(top = 6.dp),
+                fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

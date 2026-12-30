@@ -11,12 +11,14 @@ import io.github.alexdtt.elsewhere.data.PauseStore
 import io.github.alexdtt.elsewhere.data.RealClock
 import io.github.alexdtt.elsewhere.data.RulesStore
 import io.github.alexdtt.elsewhere.data.SetupStore
+import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SavedSetup
+import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Undo
@@ -45,6 +47,7 @@ class StorageTest {
         val file = File(context.cacheDir, "setup.json")
         val saved = SavedSetup(
             HomeLayout(listOf("a/A"), listOf("b/B", "c/C")), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
+            SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Jogos")),
         )
         assertTrue(BackupStore(context).write("${Uri.fromFile(file)}", saved))
         assertEquals(saved, BackupStore(context).read("${Uri.fromFile(file)}"))

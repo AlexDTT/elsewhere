@@ -90,9 +90,11 @@ fun LauncherScreen(
                     },
                     search = { onDrag ->
                         SearchScreen(
-                            state.available, state.layout, actions,
+                            state.available, state.layout, actions, state.groups,
                             onSettings = { viewModel.show(Screen.Settings) },
                             onClose = viewModel::showHome,
+                            onMove = viewModel::moveToGroup,
+                            onRename = viewModel::renameGroup,
                             onDrag = onDrag,
                         )
                     },

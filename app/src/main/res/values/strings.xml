@@ -120,15 +120,20 @@
         <item quantity="other">Opened %d times today</item>
     </plurals>
     <string name="options">Options</string>
+    <string name="move_to_group">Move to group</string>
+    <string name="rename">Rename</string>
+    <string name="group_name">Group name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
     <string name="move_earlier">Move earlier</string>
     <string name="move_later">Move later</string>
     <string name="show_alarms">Show alarms</string>
     <string name="backup">Your setup</string>
-    <string name="backup_summary">Keep your rules, home screen and ideas in a file, for example for a new phone. Your background photo isn\'t included.</string>
+    <string name="backup_summary">Keep your rules, home screen, search groups and ideas in a file, for example for a new phone. Your background photo isn\'t included.</string>
     <string name="save_setup">Save to a file</string>
     <string name="restore_setup">Restore from a file</string>
     <string name="restore">Restore</string>
-    <string name="confirm_restore">Your rules, home screen and ideas will be replaced by the ones in the file.</string>
+    <string name="confirm_restore">Your rules, home screen, search groups and ideas will be replaced by the ones in the file.</string>
     <string name="setup_saved">Your setup is saved</string>
     <string name="cannot_save_file">The file can\'t be saved there</string>
     <string name="cannot_use_file">This isn\'t a file saved by Elsewhere</string>

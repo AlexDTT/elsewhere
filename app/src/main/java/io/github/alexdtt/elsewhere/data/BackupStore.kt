@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SavedSetup
+import io.github.alexdtt.elsewhere.model.SearchGroups
 import java.io.IOException
 import java.io.InputStream
 import org.json.JSONArray
@@ -20,6 +21,7 @@ class BackupStore(private val context: Context) : BackupSource {
             .put(GRID, JSONArray(saved.layout.grid))
             .put(RULES, JSONObject(saved.rules.values))
             .put(IDEAS, JSONArray(saved.ideas))
+            .put(GROUPS, JSONObject(saved.groups.toTexts()))
         context.contentResolver.openOutputStream(file.toUri(), "wt")?.use { it.write(json.toString(2).toByteArray()) }
     } != null
 
@@ -33,8 +35,9 @@ class BackupStore(private val context: Context) : BackupSource {
         val rules = json.getJSONObject(RULES)
         SavedSetup(
             HomeLayout(json.getJSONArray(DOCK).texts(), json.getJSONArray(GRID).texts()),
-            Rules(rules.keys().asSequence().associateWith(rules::getString)),
+            Rules(rules.texts()),
             json.getJSONArray(IDEAS).texts(),
+            SearchGroups.from(json.optJSONObject(GROUPS)?.texts().orEmpty()), // Older files have none.
         ).checked()
     }
 
@@ -50,6 +53,8 @@ class BackupStore(private val context: Context) : BackupSource {
     }
 
     private fun JSONArray.texts() = List(length(), ::getString)
+
+    private fun JSONObject.texts() = keys().asSequence().associateWith(::getString)
 
     private fun <T> works(action: () -> T?): T? = try {
         action()
@@ -67,6 +72,7 @@ class BackupStore(private val context: Context) : BackupSource {
         const val GRID = "grid"
         const val RULES = "rules"
         const val IDEAS = "ideas"
+        const val GROUPS = "groups"
         const val MAX_SIZE = 200_000
     }
 }

@@ -15,6 +15,6 @@ fun fakeApp(label: String, group: Group = Group.NORMAL) = AppEntry(
 
 /** Forgets everything the launcher has saved. */
 fun clearSavedData() {
-    for (name in listOf("home", "rules", "ideas", "opens", "clock", "setup")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+    for (name in listOf("home", "rules", "ideas", "opens", "clock", "setup", "groups")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
     BackgroundStore(context).clear()
 }

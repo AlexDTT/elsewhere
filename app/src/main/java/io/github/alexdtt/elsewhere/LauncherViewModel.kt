@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.alexdtt.elsewhere.data.AppSource
 import io.github.alexdtt.elsewhere.data.BackgroundSource
 import io.github.alexdtt.elsewhere.data.BackupSource
+import io.github.alexdtt.elsewhere.data.GroupsSource
 import io.github.alexdtt.elsewhere.data.LayoutSource
 import io.github.alexdtt.elsewhere.data.PauseSource
 import io.github.alexdtt.elsewhere.data.RulesSource
@@ -15,6 +16,7 @@ import io.github.alexdtt.elsewhere.data.SetupSource
 import io.github.alexdtt.elsewhere.model.Access
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
+import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Choice
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
@@ -24,6 +26,7 @@ import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SavedSetup
+import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.Shortcut
 import java.text.SimpleDateFormat
@@ -82,6 +85,7 @@ data class LauncherState(
     /** Things the user would rather do. Empty ones are not filled in. */
     val ideas: List<String> = emptyList(),
     val opens: OpensToday = OpensToday(),
+    val groups: SearchGroups = SearchGroups(),
     /** Null once the setup is finished. */
     val setup: Setup? = null,
 ) {
@@ -116,13 +120,14 @@ class LauncherViewModel(
     private val pauseSource: PauseSource,
     private val setupSource: SetupSource,
     private val backupSource: BackupSource,
+    private val groupsSource: GroupsSource,
     private val realTime: () -> Long,
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LauncherState(
         now = clock(), realNow = realTime(), rules = rulesSource.load(), ideas = pauseSource.loadIdeas(), opens = pauseSource.loadOpens(),
-        setup = setupSource.load(),
+        setup = setupSource.load(), groups = groupsSource.load(),
     ).run { copy(screen = home) })
     val state = mutableState.asStateFlow()
 
@@ -270,8 +275,19 @@ class LauncherViewModel(
         pauseSource.saveIdeas(ideas)
     }
 
+    /** Only decides where the app is found in search. Its rule stays the same. */
+    fun moveToGroup(app: AppEntry, category: Category) = changeGroups { with(app, category) }
+
+    fun renameGroup(category: Category, name: String) = changeGroups { renamed(category, name) }
+
+    private fun changeGroups(change: SearchGroups.() -> SearchGroups) {
+        val groups = state.value.groups.change()
+        mutableState.update { it.copy(groups = groups) }
+        groupsSource.save(groups)
+    }
+
     fun saveSetup(file: String) {
-        val saved = state.value.run { SavedSetup(layout, rules, ideas) }
+        val saved = state.value.run { SavedSetup(layout, rules, ideas, groups) }
         viewModelScope.launch {
             val worked = withContext(io) { backupSource.write(file, saved) }
             send(Event.Message(if (worked) R.string.setup_saved else R.string.cannot_save_file))
@@ -304,6 +320,7 @@ class LauncherViewModel(
 
     private fun replaceWith(saved: SavedSetup) {
         changeRules(saved.rules)
+        changeGroups { saved.groups }
         mutableState.update { it.copy(layout = saved.layout, ideas = saved.ideas) }
         layoutSource.save(saved.layout)
         pauseSource.saveIdeas(saved.ideas)

@@ -7,12 +7,14 @@ import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import io.github.alexdtt.elsewhere.data.AppSource
 import io.github.alexdtt.elsewhere.data.BackgroundSource
 import io.github.alexdtt.elsewhere.data.BackupSource
+import io.github.alexdtt.elsewhere.data.GroupsSource
 import io.github.alexdtt.elsewhere.data.LayoutSource
 import io.github.alexdtt.elsewhere.data.PauseSource
 import io.github.alexdtt.elsewhere.data.RulesSource
 import io.github.alexdtt.elsewhere.data.SetupSource
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
+import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.Hours
@@ -20,6 +22,7 @@ import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SavedSetup
+import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Shortcut
@@ -51,6 +54,7 @@ class LauncherViewModelTest {
     private var savedOpens = OpensToday()
     private var savedSetup: Setup? = null
     private var savedFile: SavedSetup? = null
+    private var savedGroups = SearchGroups()
     private val newNote = Shortcut("new", "New", null)
     private var appsChanged = {}
     private val events = mutableListOf<Event>()
@@ -107,12 +111,37 @@ class LauncherViewModelTest {
             override fun write(file: String, saved: SavedSetup): Boolean { savedFile = saved; return true }
             override fun read(file: String) = savedFile
         },
+        object : GroupsSource {
+            override fun load() = savedGroups
+            override fun save(groups: SearchGroups) { savedGroups = groups }
+        },
         realTime = { real }, clock = { now }, io = dispatcher,
     ).also { viewModel -> CoroutineScope(dispatcher).launch { viewModel.events.collect { events += it } } }
 
     private fun LauncherViewModel.labels() = state.value.available.map { it.label }
 
     private val looser = SavedSetup(HomeLayout(listOf(notes.id)), Rules(mapOf(Rules.NIGHT to "0-0")), listOf("Read", "", ""))
+
+    @Test fun `an app stays in the group it was moved to and keeps its rule`() {
+        val launcher = start()
+        launcher.moveToGroup(chat, Category.WORK)
+        launcher.renameGroup(Category.WORK, "  Uni  ")
+        launcher.saveSetup("file")
+        appsChanged()
+        assertEquals(Category.WORK, start().state.value.groups.of(chat))
+        assertEquals(Group.MESSAGING, launcher.state.value.group(chat))
+        assertEquals("Uni", savedFile?.groups?.names?.get(Category.WORK))
+        launcher.renameGroup(Category.WORK, " ")
+        launcher.moveToGroup(chat, chat.category)
+        assertEquals(SearchGroups(), savedGroups)
+        launcher.restore(savedFile!!)
+        assertEquals(savedFile?.groups, savedGroups)
+    }
+
+    @Test fun `stored groups survive and unknown ones are left out`() {
+        val groups = SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Fun"))
+        assertEquals(groups, SearchGroups.from(groups.toTexts() + mapOf("app:c" to "GONE", "name:GONE" to "x", "y" to "z")))
+    }
 
     @Test fun `a new phone can start from a saved setup`() {
         savedSetup = Setup()

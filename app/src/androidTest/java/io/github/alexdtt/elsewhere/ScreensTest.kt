@@ -3,6 +3,7 @@ package io.github.alexdtt.elsewhere
 import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -40,6 +43,7 @@ import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.Rules
+import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Shortcut
@@ -258,7 +262,13 @@ class ScreensTest {
     }
 
     private fun showSearch(shown: List<AppEntry> = apps) = rule.setContent {
-        CalmTheme { SearchScreen(shown, HomeLayout(), actions, { events += "settings" }, { events += "close" }) }
+        var groups by remember { mutableStateOf(SearchGroups()) }
+        CalmTheme {
+            SearchScreen(
+                shown, HomeLayout(), actions, groups, { events += "settings" }, { events += "close" },
+                onMove = { app, category -> groups = groups.with(app, category) }, onRename = { category, name -> groups = groups.renamed(category, name) },
+            )
+        }
     }
 
     private fun showSettings(rules: Rules) = rule.setContent {
@@ -376,6 +386,38 @@ class ScreensTest {
         rule.onNodeWithText("Choose home app").assertDoesNotExist()
     }
 
+    @Test fun anAppMovesToAnotherGroup() {
+        showSearch(listOf(fakeApp("Bank").copy(category = Category.OTHER), fakeApp("Tool").copy(category = Category.TOOLS)))
+        rule.onNodeWithContentDescription("Bank").performTouchInput { longClick() }
+        rule.onNodeWithText("Move to group").performClick()
+        rule.onNodeWithText("Money").performClick()
+        rule.onNodeWithText("Money").assertIsDisplayed()
+        rule.onNodeWithText("Other").assertDoesNotExist()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test fun aGroupClosesWhenItsLastAppMovesAway() {
+        showSearch(listOf(fakeApp("Bank").copy(category = Category.OTHER), fakeApp("Tool").copy(category = Category.TOOLS)))
+        rule.onNodeWithText("Other").performClick()
+        rule.onNodeWithText("Bank").performTouchInput { longClick() }
+        rule.onNodeWithText("Move to group").performClick()
+        rule.onNodeWithText("Tools").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Tools").assertIsDisplayed()
+        rule.onNodeWithText("Launcher settings").assertIsDisplayed()
+    }
+
+    @Test fun aGroupCanBeRenamedAndGetsItsNameBack() {
+        showSearch(listOf(fakeApp("Tool").copy(category = Category.TOOLS)))
+        rule.onNodeWithText("Tools").performTouchInput { longClick() }
+        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("Handy")
+        rule.onNodeWithText("Save").performClick()
+        rule.onNodeWithText("Handy").performTouchInput { longClick() }
+        rule.onNode(hasSetTextAction() and isFocused()).performTextClearance()
+        rule.onNodeWithText("Save").performClick()
+        rule.onNodeWithText("Tools").assertIsDisplayed()
+    }
+
     @Test fun anEmptySpotInAGroupClosesIt() {
         showSearch((1..6).map { fakeApp("Tool$it").copy(category = Category.TOOLS) })
         rule.onNodeWithText("Tools").performClick()
@@ -418,7 +460,7 @@ class ScreensTest {
                 HomeWithSearch(
                     rememberReveal(), searching,
                     home = { drag -> HomeScreen(apps, HomeLayout(listOf(maps.id)), actions, 0, null, { searching = true; events += "search" }, {}, {}, onDrag = drag) },
-                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, {}, { searching = false; events += "close" }, drag) },
+                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, SearchGroups(), {}, { searching = false; events += "close" }, { _, _ -> }, { _, _ -> }, drag) },
                 )
             }
         }

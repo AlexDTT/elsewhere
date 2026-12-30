@@ -52,7 +52,9 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -67,12 +69,13 @@ import androidx.compose.ui.unit.sp
 import io.github.alexdtt.elsewhere.R
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
+import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.Shortcut
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-class AppActions(
+data class AppActions(
     /** The second value is where the icon is on screen. */
     val open: (AppEntry, Rect?) -> Unit,
     val addToGrid: (AppEntry) -> Unit,
@@ -86,7 +89,12 @@ class AppActions(
     val uninstall: (AppEntry) -> Unit,
     /** Puts an app in the dock or grid, right before the app with the last value as its ID, or at the end. */
     val move: (AppEntry, Boolean, String?) -> Unit,
+    /** Only on the search screen. */
+    val groups: GroupChoice? = null,
 )
+
+/** The search groups an app can be moved to. */
+class GroupChoice(val of: (AppEntry) -> Category, val name: @Composable (Category) -> String, val move: (AppEntry, Category) -> Unit)
 
 val Ink = Color(0xFFF2F2F4)
 val QuietInk = Color(0xFFC9CCD2)
@@ -186,6 +194,7 @@ fun AppItem(
     val scope = rememberCoroutineScope()
     var shortcuts by remember { mutableStateOf(emptyList<Shortcut>()) }
     if (drag?.app != null) menuOpen = false
+    var choosesGroup by remember { mutableStateOf(false) }
     val options = stringResource(R.string.options)
     val moves = if (drag == null) emptyList() else moves(app, layout, actions)
     Box(
@@ -203,6 +212,7 @@ fun AppItem(
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     drag?.hold(app)
                     focus.clearFocus() // Or the keyboard would come back with the home screen.
+                    choosesGroup = false
                     scope.launch {
                         shortcuts = actions.shortcuts(app) // Before the menu opens, so nothing moves under the finger.
                         if (drag?.app == null) menuOpen = true
@@ -217,6 +227,19 @@ fun AppItem(
                 text = { Text(stringResource(text)) },
                 onClick = { menuOpen = false; action(app) },
             )
+            val groups = actions.groups
+            if (choosesGroup && groups != null) {
+                Category.entries.forEach { category ->
+                    val isCurrent = category == groups.of(app)
+                    DropdownMenuItem(
+                        text = { Text(groups.name(category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingIcon = { if (isCurrent) Text("✓", Modifier.clearAndSetSemantics {}, fontSize = 16.sp) },
+                        onClick = { menuOpen = false; groups.move(app, category) },
+                        modifier = Modifier.semantics { selected = isCurrent },
+                    )
+                }
+                return@DropdownMenu
+            }
             shortcuts.forEach { shortcut ->
                 DropdownMenuItem(
                     text = { Text(shortcut.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -231,6 +254,7 @@ fun AppItem(
                 if (app.id in layout) Choice(R.string.remove, actions.remove)
                 MenuLine()
             }
+            if (groups != null) DropdownMenuItem(text = { Text(stringResource(R.string.move_to_group)) }, onClick = { choosesGroup = true })
             Choice(R.string.app_info, actions.info)
             if (app.canUninstall) Choice(R.string.uninstall, actions.uninstall)
         }

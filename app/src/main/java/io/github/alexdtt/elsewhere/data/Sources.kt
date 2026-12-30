@@ -8,6 +8,7 @@ import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SavedSetup
+import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.Shortcut
 
@@ -31,6 +32,11 @@ interface LayoutSource {
 interface RulesSource {
     fun load(): Rules
     fun save(rules: Rules)
+}
+
+interface GroupsSource {
+    fun load(): SearchGroups
+    fun save(groups: SearchGroups)
 }
 
 interface PauseSource {

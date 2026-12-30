@@ -121,15 +121,20 @@
         <item quantity="other">Aberta %d vezes hoje</item>
     </plurals>
     <string name="options">Opções</string>
+    <string name="move_to_group">Mover para grupo</string>
+    <string name="rename">Mudar o nome</string>
+    <string name="group_name">Nome do grupo</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
     <string name="move_earlier">Mover para trás</string>
     <string name="move_later">Mover para a frente</string>
     <string name="show_alarms">Ver alarmes</string>
     <string name="backup">A sua configuração</string>
-    <string name="backup_summary">Guarde as regras, o ecrã principal e as ideias num ficheiro, por exemplo para um telemóvel novo. A fotografia de fundo não é incluída.</string>
+    <string name="backup_summary">Guarde as regras, o ecrã principal, os grupos da pesquisa e as ideias num ficheiro, por exemplo para um telemóvel novo. A fotografia de fundo não é incluída.</string>
     <string name="save_setup">Guardar num ficheiro</string>
     <string name="restore_setup">Repor a partir de um ficheiro</string>
     <string name="restore">Repor</string>
-    <string name="confirm_restore">As regras, o ecrã principal e as ideias vão ser substituídos pelos do ficheiro.</string>
+    <string name="confirm_restore">As regras, o ecrã principal, os grupos da pesquisa e as ideias vão ser substituídos pelos do ficheiro.</string>
     <string name="setup_saved">A configuração foi guardada</string>
     <string name="cannot_save_file">Não é possível guardar o ficheiro aí</string>
     <string name="cannot_use_file">Este ficheiro não foi guardado pelo Elsewhere</string>

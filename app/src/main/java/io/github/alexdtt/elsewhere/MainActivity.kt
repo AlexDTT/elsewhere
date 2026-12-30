@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.alexdtt.elsewhere.data.AppRepository
 import io.github.alexdtt.elsewhere.data.BackgroundStore
 import io.github.alexdtt.elsewhere.data.BackupStore
+import io.github.alexdtt.elsewhere.data.GroupsStore
 import io.github.alexdtt.elsewhere.data.HomeStore
 import io.github.alexdtt.elsewhere.data.PauseStore
 import io.github.alexdtt.elsewhere.data.RealClock
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
                 LauncherViewModel(
                     repository, HomeStore(applicationContext), RulesStore(applicationContext), BackgroundStore(applicationContext),
                     PauseStore(applicationContext), SetupStore(applicationContext), BackupStore(applicationContext),
+                    GroupsStore(applicationContext),
                     realTime = realClock::now,
                 )
             }
