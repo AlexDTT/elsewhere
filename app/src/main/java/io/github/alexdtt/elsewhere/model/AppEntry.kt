@@ -1,6 +1,10 @@
 package io.github.alexdtt.elsewhere.model
 
+import android.os.UserHandle
 import androidx.compose.ui.graphics.ImageBitmap
+
+/** Where an app outside the user's own space lives. [number] stays the same after a restart. */
+data class Profile(val user: UserHandle, val number: Long, val label: String)
 
 /** An installed app as the launcher sees it. */
 data class AppEntry(
@@ -16,8 +20,13 @@ data class AppEntry(
     val canUninstall: Boolean = false,
     /** Surely not distracting, so the setup doesn't ask about it. */
     val isCalm: Boolean = false,
+    /** Null for the user's own apps. Work apps live in a profile of their own. */
+    val profile: Profile? = null,
 ) {
-    val id: String = "$packageName/$activityName"
+    val id: String = "$packageName/$activityName" + if (profile == null) "" else "@${profile.number}"
+
+    /** What a screen reader says. Android's name for a work app tells it apart from the user's own one. */
+    val spoken get() = profile?.label ?: label
 }
 
 /** Something an app offers to do right away, such as starting a new chat. */

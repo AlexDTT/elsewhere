@@ -95,8 +95,11 @@ data class LauncherState(
     /** Apps that may show on the home screen right now. */
     val placeable get() = available.filter(::canPlace)
 
-    /** Apps whose group can be changed. */
-    val adjustable get() = installed.all.filter { !it.isProtected }
+    /** Apps whose group can be changed. An app and its copy at work share one rule, so the copy isn't listed again. */
+    val adjustable get() = installed.all.filter { !it.isProtected }.let { apps ->
+        val own = apps.filter { it.profile == null }.mapTo(HashSet()) { it.packageName }
+        apps.filter { it.profile == null || it.packageName !in own }
+    }
 
     /** Until the setup is finished, it takes the place of the home screen. */
     val home get() = if (setup == null) Screen.Home else Screen.Setup
