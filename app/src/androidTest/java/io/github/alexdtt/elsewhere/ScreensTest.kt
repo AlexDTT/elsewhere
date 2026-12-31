@@ -285,7 +285,7 @@ class ScreensTest {
                 apps, rules, { it.defaultGroup }, {}, {}, { events += "window $it" }, { app, group -> events += "${app.label} $group" },
                 now = System.currentTimeMillis(), realNow = 0, onUndo = { events += "undo $it" },
                 listOf("", "Read", ""), { index, text -> events += "idea $index $text" },
-                showsNames = true, { events += "names $it" }, hasPhoto = false, { events += "photo" }, {}, { events += "wallpaper" }, { events += "home app" },
+                startsTyping = false, { events += "typing $it" }, showsNames = true, { events += "names $it" }, hasPhoto = false, { events += "photo" }, {}, { events += "wallpaper" }, { events += "home app" },
                 onSaveSetup = { events += "save" }, onRestoreSetup = { events += "restore" }, onPage = { events += it },
             )
         }
@@ -404,6 +404,18 @@ class ScreensTest {
         rule.onNode(hasStateDescription("Best match")).assertIsDisplayed().assertTextEquals("Tool10")
     }
 
+    @Test fun searchOnlyStartsTypingWhenAsked() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        showSearch()
+        rule.onNode(hasSetTextAction()).assertIsNotFocused()
+    }
+
+    @Test fun searchCanStartWithTheKeyboard() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        showSearch(start = SearchGroups(startsTyping = true))
+        rule.onNode(hasSetTextAction()).assertIsFocused()
+    }
+
     @Test fun aLargerGroupShowsMoreApps() {
         showSearch((1..9).map { fakeApp("Tool$it").copy(category = Category.TOOLS) })
         rule.onNodeWithContentDescription("Tool7").assertDoesNotExist()
@@ -434,8 +446,9 @@ class ScreensTest {
     @Test fun searchSettingsCanBeSwitched() {
         showSettings(Rules())
         rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 400) }
+        rule.onNodeWithText("Open with the keyboard ready").performScrollTo().performClick()
         rule.onNodeWithText("Show group names").performScrollTo().performClick()
-        assertEquals(listOf("names false"), events)
+        assertEquals(listOf("typing true", "names false"), events)
     }
 
     @Test fun anAppMovesToAnotherGroup() {
@@ -516,7 +529,7 @@ class ScreensTest {
                 HomeWithSearch(
                     rememberReveal(), searching,
                     home = { drag -> HomeScreen(apps, HomeLayout(listOf(maps.id)), actions, 0, null, { searching = true; events += "search" }, {}, {}, onDrag = drag) },
-                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, SearchGroups(), {}, { searching = false; events += "close" }, { _, _ -> }, { _, _ -> }, { _, _ -> }, drag) },
+                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, SearchGroups(), {}, { searching = false; events += "close" }, { _, _ -> }, { _, _ -> }, { _, _ -> }, searching, drag) },
                 )
             }
         }

@@ -125,6 +125,7 @@
     <string name="move_to_group">Mover para grupo</string>
     <string name="best_match">Melhor resultado</string>
     <string name="search_summary">A tecla Enter abre o melhor resultado. Mantenha um grupo premido para mudar o tamanho ou o nome.</string>
+    <string name="starts_typing">Abrir com o teclado pronto</string>
     <string name="shows_names">Mostrar os nomes dos grupos</string>
     <string name="size">Tamanho</string>
     <string name="size_small">Pequeno (1×1)</string>

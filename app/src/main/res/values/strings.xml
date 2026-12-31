@@ -124,6 +124,7 @@
     <string name="move_to_group">Move to group</string>
     <string name="best_match">Best match</string>
     <string name="search_summary">Enter on the keyboard opens the best match. Hold a group to change its size or name.</string>
+    <string name="starts_typing">Open with the keyboard ready</string>
     <string name="shows_names">Show group names</string>
     <string name="size">Size</string>
     <string name="size_small">Small (1×1)</string>

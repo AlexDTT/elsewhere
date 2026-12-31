@@ -123,11 +123,14 @@ fun SearchScreen(
     onMove: (AppEntry, Category) -> Unit,
     onRename: (Category, String) -> Unit,
     onResize: (Category, TileSize) -> Unit,
+    /** False while search still follows the finger or is on its way out. */
+    isOpen: Boolean = true,
     onDrag: Drag = {},
 ) {
     var query by remember { mutableStateOf("") }
     var openGroup by remember { mutableStateOf<Category?>(null) }
     val groupsScroll = rememberScrollState()
+    val field = remember { FocusRequester() }
     var area by remember { mutableStateOf(Rect.Zero) }
     var tile by remember { mutableStateOf(TransformOrigin.Center) }
     val results = remember(apps, query) { searchByLabel(apps, query) { it.label } }
@@ -141,12 +144,15 @@ fun SearchScreen(
     val nameOf: @Composable (Category) -> String = { searchGroups.names[it] ?: stringResource(it.title) }
     val actions = actions.copy(groups = GroupChoice(searchGroups::of, nameOf, onMove))
     LaunchedEffect(groups.keys) { openGroup = openGroup?.takeIf { it in groups } } // Its last app was moved away.
+    LaunchedEffect(isOpen) {
+        if (!isOpen) focus.clearFocus() else if (searchGroups.startsTyping) field.requestFocus()
+    }
     BackHandler(enabled = query.isNotEmpty() || openGroup != null) {
         if (query.isNotEmpty()) query = "" else openGroup = null
     }
 
     Column(Modifier.fillMaxSize().announced(R.string.search).pullDown(onDrag, onClose).safeDrawingPadding()) {
-        SearchField(query, { query = it }) {
+        SearchField(query, { query = it }, field) {
             if (query.isNotBlank()) results.firstOrNull()?.let { actions.open(it, null) }
         }
         if (query.isNotBlank()) key(query) { AppGrid(results, layout, actions, marksFirst = true) } // Starts at the top again.
@@ -222,10 +228,10 @@ private fun RenameDialog(name: String, original: String, onClose: () -> Unit, on
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit, onGo: () -> Unit) = BasicTextField(
+private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusRequester, onGo: () -> Unit) = BasicTextField(
     query,
     onValueChange = onChange,
-    modifier = Modifier.fillMaxWidth().padding(16.dp).labelled(stringResource(R.string.search)),
+    modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus).labelled(stringResource(R.string.search)),
     singleLine = true,
     textStyle = fieldStyle,
     cursorBrush = SolidColor(Ink),

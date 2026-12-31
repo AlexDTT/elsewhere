@@ -288,6 +288,8 @@ class LauncherViewModel(
 
     fun setShowsNames(on: Boolean) = changeGroups { copy(showsNames = on) }
 
+    fun setStartsTyping(on: Boolean) = changeGroups { copy(startsTyping = on) }
+
     private fun changeGroups(change: SearchGroups.() -> SearchGroups) {
         val groups = state.value.groups.change()
         mutableState.update { it.copy(groups = groups) }

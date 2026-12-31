@@ -98,6 +98,8 @@ fun SettingsScreen(
     onUndo: (String) -> Unit,
     ideas: List<String>,
     onIdea: (Int, String) -> Unit,
+    startsTyping: Boolean,
+    onStartsTyping: (Boolean) -> Unit,
     showsNames: Boolean,
     onShowsNames: (Boolean) -> Unit,
     hasPhoto: Boolean,
@@ -149,6 +151,8 @@ fun SettingsScreen(
             Heading(R.string.search)
             Summary(R.string.search_summary)
             Section {
+                ToggleRow(R.string.starts_typing, startsTyping, onStartsTyping)
+                Separator()
                 ToggleRow(R.string.shows_names, showsNames, onShowsNames)
             }
             Heading(R.string.background)

@@ -6,6 +6,8 @@ data class SearchGroups(
     val names: Map<Category, String> = emptyMap(),
     val sizes: Map<Category, TileSize> = emptyMap(),
     val showsNames: Boolean = true,
+    /** Search opens with the keyboard on screen. */
+    val startsTyping: Boolean = false,
 ) {
     fun of(app: AppEntry) = moved[app.packageName] ?: app.category
 
@@ -28,7 +30,7 @@ data class SearchGroups(
     fun toTexts() = moved.entries.associate { (name, category) -> APP + name to category.name } +
         names.entries.associate { (category, name) -> NAME + category.name to name } +
         sizes.entries.associate { (category, size) -> SIZE + category.name to size.name } +
-        listOfNotNull((HIDES_NAMES to YES).takeIf { !showsNames })
+        listOfNotNull((HIDES_NAMES to YES).takeIf { !showsNames }, (STARTS_TYPING to YES).takeIf { startsTyping })
 
     companion object {
         const val NAME_LENGTH = 24
@@ -36,6 +38,7 @@ data class SearchGroups(
         private const val NAME = "name:"
         private const val SIZE = "size:"
         private const val HIDES_NAMES = "hides names"
+        private const val STARTS_TYPING = "starts typing"
         private const val YES = "yes"
 
         /** Leaves out what it doesn't know, for example from a newer version. */
@@ -47,7 +50,7 @@ data class SearchGroups(
                 val size = TileSize.entries.find { it.name == name } ?: return@mapNotNull null
                 category(key.removePrefix(SIZE))?.let { it to size }
             }.toMap()
-            val start = SearchGroups(moved, sizes = sizes, showsNames = texts[HIDES_NAMES] != YES)
+            val start = SearchGroups(moved, sizes = sizes, showsNames = texts[HIDES_NAMES] != YES, startsTyping = texts[STARTS_TYPING] == YES)
             return texts.filterKeys { it.startsWith(NAME) }.entries.fold(start) { groups, (key, name) ->
                 category(key.removePrefix(NAME))?.let { groups.renamed(it, name) } ?: groups
             }

@@ -96,6 +96,7 @@ fun LauncherScreen(
                             onMove = viewModel::moveToGroup,
                             onRename = viewModel::renameGroup,
                             onResize = viewModel::resizeGroup,
+                            isOpen = state.screen == Screen.Search,
                             onDrag = onDrag,
                         )
                     },
@@ -125,6 +126,8 @@ fun LauncherScreen(
                     onUndo = viewModel::undoChange,
                     ideas = state.ideas,
                     onIdea = viewModel::setIdea,
+                    startsTyping = state.groups.startsTyping,
+                    onStartsTyping = viewModel::setStartsTyping,
                     showsNames = state.groups.showsNames,
                     onShowsNames = viewModel::setShowsNames,
                     hasPhoto = state.background?.isCustom == true,

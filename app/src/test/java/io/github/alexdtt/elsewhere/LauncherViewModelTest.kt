@@ -141,7 +141,7 @@ class LauncherViewModelTest {
 
     @Test fun `stored groups survive and unknown ones are left out`() {
         val groups = SearchGroups(
-            mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Fun"), mapOf(Category.WORK to TileSize.WIDE), showsNames = false,
+            mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Fun"), mapOf(Category.WORK to TileSize.WIDE), showsNames = false, startsTyping = true,
         )
         val unknown = mapOf("app:c" to "GONE", "name:GONE" to "x", "size:GONE" to "WIDE", "size:PLAY" to "HUGE", "y" to "z")
         assertEquals(groups, SearchGroups.from(groups.toTexts() + unknown))
@@ -152,12 +152,14 @@ class LauncherViewModelTest {
         val launcher = start()
         launcher.resizeGroup(Category.WORK, TileSize.LARGE)
         launcher.setShowsNames(false)
+        launcher.setStartsTyping(true)
         val kept = start().state.value.groups
         assertEquals(TileSize.LARGE, kept.size(Category.WORK))
         assertEquals(TileSize.SMALL, kept.size(Category.MONEY))
-        assertEquals(false, kept.showsNames)
+        assertEquals(listOf(false, true), listOf(kept.showsNames, kept.startsTyping))
         launcher.resizeGroup(Category.WORK, TileSize.SMALL)
         launcher.setShowsNames(true)
+        launcher.setStartsTyping(false)
         assertEquals(SearchGroups(), savedGroups)
     }
 
