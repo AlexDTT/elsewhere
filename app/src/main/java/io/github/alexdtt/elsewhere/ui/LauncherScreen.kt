@@ -95,6 +95,7 @@ fun LauncherScreen(
                             onClose = viewModel::showHome,
                             onMove = viewModel::moveToGroup,
                             onRename = viewModel::renameGroup,
+                            onResize = viewModel::resizeGroup,
                             onDrag = onDrag,
                         )
                     },
@@ -124,6 +125,8 @@ fun LauncherScreen(
                     onUndo = viewModel::undoChange,
                     ideas = state.ideas,
                     onIdea = viewModel::setIdea,
+                    showsNames = state.groups.showsNames,
+                    onShowsNames = viewModel::setShowsNames,
                     hasPhoto = state.background?.isCustom == true,
                     onChoosePhoto = onChoosePhoto,
                     onRemovePhoto = viewModel::removePhoto,

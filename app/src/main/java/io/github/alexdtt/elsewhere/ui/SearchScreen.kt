@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -19,24 +20,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,11 +56,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -72,6 +74,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.alexdtt.elsewhere.R
@@ -79,6 +83,8 @@ import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.SearchGroups
+import io.github.alexdtt.elsewhere.model.TileSize
+import io.github.alexdtt.elsewhere.model.placeTiles
 import io.github.alexdtt.elsewhere.model.searchByLabel
 
 private val fieldStyle = TextStyle(color = Ink, fontSize = 17.sp, lineHeight = 24.sp)
@@ -97,6 +103,14 @@ private val Category.title
         Category.OTHER -> R.string.category_other
     }
 
+private val TileSize.title
+    @StringRes get() = when (this) {
+        TileSize.SMALL -> R.string.size_small
+        TileSize.WIDE -> R.string.size_wide
+        TileSize.TALL -> R.string.size_tall
+        TileSize.LARGE -> R.string.size_large
+    }
+
 /** Apps in groups, or matching apps while typing. The keyboard's Go key opens the first match, which is marked. */
 @Composable
 fun SearchScreen(
@@ -108,11 +122,12 @@ fun SearchScreen(
     onClose: () -> Unit,
     onMove: (AppEntry, Category) -> Unit,
     onRename: (Category, String) -> Unit,
+    onResize: (Category, TileSize) -> Unit,
     onDrag: Drag = {},
 ) {
     var query by remember { mutableStateOf("") }
     var openGroup by remember { mutableStateOf<Category?>(null) }
-    val groupsList = rememberLazyGridState()
+    val groupsScroll = rememberScrollState()
     var area by remember { mutableStateOf(Rect.Zero) }
     var tile by remember { mutableStateOf(TransformOrigin.Center) }
     val results = remember(apps, query) { searchByLabel(apps, query) { it.label } }
@@ -144,7 +159,8 @@ fun SearchScreen(
             },
             label = "group",
         ) { group ->
-            if (group == null) Groups(groups, groupsList, layout, actions, nameOf, rename, onOpen = { category, at ->
+            if (group == null) Groups(groups, searchGroups, groupsScroll, layout, actions, nameOf, rename, onResize, onOpen = { category, at ->
+                focus.clearFocus()
                 if (!area.isEmpty) tile = TransformOrigin((at.x - area.left) / area.width, (at.y - area.top) / area.height)
                 openGroup = category
             }, onSettings)
@@ -237,69 +253,141 @@ private fun AppGrid(apps: List<AppEntry>, layout: HomeLayout, actions: AppAction
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+private val TileGap = 20.dp
+private val TileRowGap = 14.dp
+private val NameGap = 6.dp
+private val NameHeight = 18.sp
+
+/** There are only a few groups, so nothing is gained by building them while scrolling. */
 @Composable
 private fun Groups(
     groups: Map<Category, List<AppEntry>>,
-    list: LazyGridState,
+    searchGroups: SearchGroups,
+    scroll: ScrollState,
     layout: HomeLayout,
     actions: AppActions,
     nameOf: @Composable (Category) -> String,
     onRename: (Category) -> Unit,
+    onResize: (Category, TileSize) -> Unit,
     /** The second value is the middle of the group's tile on screen. */
     onOpen: (Category, Offset) -> Unit,
     onSettings: () -> Unit,
-) = LazyVerticalGrid(
-    GridCells.Fixed(2), Modifier.fillMaxSize(), list,
-    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(20.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
 ) {
-    items(groups.keys.toList(), key = { it.name }) { category ->
-        var middle by remember { mutableStateOf(Offset.Zero) }
-        Column(
-            Modifier.onGloballyPositioned { middle = it.boundsInRoot().center }
-                .combinedClickable(
-                    interactionSource = null, indication = null, role = Role.Button, onLongClickLabel = stringResource(R.string.rename),
-                    onLongClick = { onRename(category) }, onClick = { onOpen(category, middle) },
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            GroupTile(groups.getValue(category), layout, actions)
-            Text(
-                nameOf(category), Modifier.padding(top = 6.dp),
-                fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+    val focus = LocalFocusManager.current
+    // Looking through the groups needs the room the keyboard takes.
+    LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) focus.clearFocus() }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 4.dp)) {
+        TileGrid(groups.keys.map(searchGroups::size), searchGroups.showsNames) {
+            groups.forEach { (category, apps) ->
+                key(category) {
+                    GroupItem(
+                        apps, searchGroups.size(category), nameOf(category), searchGroups.showsNames, layout, actions,
+                        onRename = { onRename(category) }, onResize = { onResize(category, it) }, onOpen = { onOpen(category, it) },
+                    )
+                }
+            }
         }
-    }
-    item(span = { GridItemSpan(maxLineSpan) }) {
-        TextButton(onSettings) { Text(stringResource(R.string.launcher_settings)) }
+        TextButton(onSettings, Modifier.fillMaxWidth().padding(top = TileRowGap)) { Text(stringResource(R.string.launcher_settings)) }
     }
 }
 
-/** Up to four apps to tap directly. With more, the last corner shows small icons and opens the whole group. */
+/** Two columns of squares. Larger tiles cover the gaps between the squares they take. */
 @Composable
-private fun GroupTile(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions) {
-    val large = if (apps.size > 4) apps.take(3) else apps
+private fun TileGrid(sizes: List<TileSize>, showsNames: Boolean, tiles: @Composable () -> Unit) {
+    val spots = remember(sizes) { placeTiles(sizes) }
+    Layout(tiles, Modifier.fillMaxWidth()) { measurables, limits ->
+        val gap = TileGap.roundToPx()
+        val rowGap = (if (showsNames) TileRowGap else TileGap).roundToPx()
+        val width = (limits.maxWidth - gap * (TileSize.ACROSS - 1)) / TileSize.ACROSS
+        val height = width + if (showsNames) NameGap.roundToPx() + NameHeight.roundToPx() else 0
+        val placeables = measurables.mapIndexed { index, tile ->
+            val size = sizes[index]
+            tile.measure(Constraints.fixed(size.columns * (width + gap) - gap, size.rows * (height + rowGap) - rowGap))
+        }
+        val rows = spots.indices.maxOfOrNull { spots[it].row + sizes[it].rows } ?: 0
+        layout(limits.maxWidth, (rows * (height + rowGap) - rowGap).coerceAtLeast(0)) {
+            placeables.forEachIndexed { index, tile ->
+                tile.placeRelative(spots[index].column * (width + gap), spots[index].row * (height + rowGap))
+            }
+        }
+    }
+}
+
+/** A tap opens the group. Holding its name or a free spot of its tile changes its size or name. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GroupItem(
+    apps: List<AppEntry>,
+    size: TileSize,
+    name: String,
+    showsName: Boolean,
+    layout: HomeLayout,
+    actions: AppActions,
+    onRename: () -> Unit,
+    onResize: (TileSize) -> Unit,
+    onOpen: (Offset) -> Unit,
+) {
+    var middle by remember { mutableStateOf(Offset.Zero) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var choosesSize by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    Box {
+        Column(
+            Modifier.onGloballyPositioned { middle = it.boundsInRoot().center }
+                .then(if (showsName) Modifier else Modifier.semantics { contentDescription = name })
+                .combinedClickable(
+                    interactionSource = null, indication = null, role = Role.Button, onLongClickLabel = stringResource(R.string.options),
+                    onLongClick = {
+                        focus.clearFocus()
+                        choosesSize = false
+                        menuOpen = true
+                    },
+                    onClick = { onOpen(middle) },
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            GroupTile(apps, size, layout, actions, Modifier.fillMaxWidth().weight(1f))
+            if (showsName) Text(
+                name, Modifier.padding(top = NameGap),
+                fontSize = 13.sp, lineHeight = NameHeight, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }, offset = DpOffset(16.dp, 0.dp)) {
+            if (choosesSize) TileSize.entries.forEach { choice ->
+                MenuChoice(stringResource(choice.title), isCurrent = choice == size) { menuOpen = false; onResize(choice) }
+            } else {
+                DropdownMenuItem(text = { Text(stringResource(R.string.size)) }, onClick = { choosesSize = true })
+                DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menuOpen = false; onRename() })
+            }
+        }
+    }
+}
+
+/** Four apps to tap directly for each square. With more, the last corner shows small icons and opens the whole group. */
+@Composable
+private fun GroupTile(apps: List<AppEntry>, size: TileSize, layout: HomeLayout, actions: AppActions, modifier: Modifier) {
+    val columns = size.columns * 2
+    val rows = size.rows * 2
+    val large = if (apps.size > columns * rows) apps.take(columns * rows - 1) else apps
     val small = apps.drop(large.size).take(4)
-    Pairs(
-        large.size + if (small.isEmpty()) 0 else 1,
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).background(Ink.copy(alpha = 0.14f)).padding(14.dp),
+    IconCells(
+        columns, rows, large.size + if (small.isEmpty()) 0 else 1,
+        modifier.clip(RoundedCornerShape(26.dp)).background(Ink.copy(alpha = 0.14f)).padding(14.dp),
     ) { index ->
         if (index < large.size) {
             AppItem(large[index], layout, actions) { AppIcon(large[index], 54.dp, description = large[index].spoken) }
         } else {
-            Pairs(small.size, Modifier.size(54.dp)) { AppIcon(small[it], 24.dp) }
+            IconCells(2, 2, small.size, Modifier.size(54.dp)) { AppIcon(small[it], 24.dp) }
         }
     }
 }
 
-/** Places up to four things in two rows of two. */
+/** Places things in rows of equal cells, from the top left. */
 @Composable
-private fun Pairs(count: Int, modifier: Modifier, content: @Composable (Int) -> Unit) = Column(modifier) {
-    for (row in 0..1) Row(Modifier.weight(1f)) {
-        for (column in 0..1) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-            val index = row * 2 + column
+private fun IconCells(columns: Int, rows: Int, count: Int, modifier: Modifier, content: @Composable (Int) -> Unit) = Column(modifier) {
+    for (row in 0 until rows) Row(Modifier.weight(1f)) {
+        for (column in 0 until columns) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+            val index = row * columns + column
             if (index < count) content(index) else Spacer(Modifier)
         }
     }

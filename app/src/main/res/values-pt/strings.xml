@@ -124,6 +124,13 @@
     <string name="options">Opções</string>
     <string name="move_to_group">Mover para grupo</string>
     <string name="best_match">Melhor resultado</string>
+    <string name="search_summary">A tecla Enter abre o melhor resultado. Mantenha um grupo premido para mudar o tamanho ou o nome.</string>
+    <string name="shows_names">Mostrar os nomes dos grupos</string>
+    <string name="size">Tamanho</string>
+    <string name="size_small">Pequeno (1×1)</string>
+    <string name="size_wide">Largo (2×1)</string>
+    <string name="size_tall">Alto (1×2)</string>
+    <string name="size_large">Grande (2×2)</string>
     <string name="rename">Mudar o nome</string>
     <string name="group_name">Nome do grupo</string>
     <string name="save">Guardar</string>

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
@@ -38,6 +39,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.alexdtt.elsewhere.model.AppEntry
@@ -265,12 +268,13 @@ class ScreensTest {
         assertEquals(listOf("finish false"), events)
     }
 
-    private fun showSearch(shown: List<AppEntry> = apps) = rule.setContent {
-        var groups by remember { mutableStateOf(SearchGroups()) }
+    private fun showSearch(shown: List<AppEntry> = apps, start: SearchGroups = SearchGroups()) = rule.setContent {
+        var groups by remember { mutableStateOf(start) }
         CalmTheme {
             SearchScreen(
                 shown, HomeLayout(), actions, groups, { events += "settings" }, { events += "close" },
                 onMove = { app, category -> groups = groups.with(app, category) }, onRename = { category, name -> groups = groups.renamed(category, name) },
+                onResize = { category, size -> groups = groups.resized(category, size) },
             )
         }
     }
@@ -280,7 +284,8 @@ class ScreensTest {
             SettingsScreen(
                 apps, rules, { it.defaultGroup }, {}, {}, { events += "window $it" }, { app, group -> events += "${app.label} $group" },
                 now = System.currentTimeMillis(), realNow = 0, onUndo = { events += "undo $it" },
-                listOf("", "Read", ""), { index, text -> events += "idea $index $text" }, hasPhoto = false, { events += "photo" }, {}, { events += "wallpaper" }, { events += "home app" },
+                listOf("", "Read", ""), { index, text -> events += "idea $index $text" },
+                showsNames = true, { events += "names $it" }, hasPhoto = false, { events += "photo" }, {}, { events += "wallpaper" }, { events += "home app" },
                 onSaveSetup = { events += "save" }, onRestoreSetup = { events += "restore" }, onPage = { events += it },
             )
         }
@@ -399,6 +404,40 @@ class ScreensTest {
         rule.onNode(hasStateDescription("Best match")).assertIsDisplayed().assertTextEquals("Tool10")
     }
 
+    @Test fun aLargerGroupShowsMoreApps() {
+        showSearch((1..9).map { fakeApp("Tool$it").copy(category = Category.TOOLS) })
+        rule.onNodeWithContentDescription("Tool7").assertDoesNotExist()
+        val small = rule.onNodeWithText("Tools").getUnclippedBoundsInRoot()
+        rule.onNodeWithText("Tools").performTouchInput { longClick(bottomCenter) }
+        rule.onNodeWithText("Size").performClick()
+        rule.onNodeWithText("Wide (2×1)").performClick()
+        val wide = rule.onNodeWithText("Tools").getUnclippedBoundsInRoot()
+        assertTrue(wide.width > small.width * 2)
+        assertEquals(small.height.value, wide.height.value, 1f)
+        rule.onNodeWithContentDescription("Tool7").performClick()
+        assertEquals(listOf("open Tool7"), events)
+        rule.onNodeWithText("Tools").performTouchInput { longClick(bottomCenter) }
+        rule.onNodeWithText("Size").performClick()
+        rule.onNodeWithText("Tall (1×2)").performClick()
+        val tall = rule.onNodeWithText("Tools").getUnclippedBoundsInRoot()
+        assertEquals(small.width.value, tall.width.value, 1f)
+        assertTrue(tall.height > small.height * 2)
+    }
+
+    @Test fun hiddenGroupNamesCanStillBeHeardAndOpened() {
+        showSearch(listOf(fakeApp("Tool").copy(category = Category.TOOLS)), SearchGroups(showsNames = false))
+        rule.onNodeWithText("Tools").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Tools").performTouchInput { click(Offset(width * 0.75f, height * 0.75f)) }
+        rule.onNodeWithText("Tools").assertIsDisplayed() // Inside the group, its name is the title.
+    }
+
+    @Test fun searchSettingsCanBeSwitched() {
+        showSettings(Rules())
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 400) }
+        rule.onNodeWithText("Show group names").performScrollTo().performClick()
+        assertEquals(listOf("names false"), events)
+    }
+
     @Test fun anAppMovesToAnotherGroup() {
         showSearch(listOf(fakeApp("Bank").copy(category = Category.OTHER), fakeApp("Tool").copy(category = Category.TOOLS)))
         rule.onNodeWithContentDescription("Bank").performTouchInput { longClick() }
@@ -424,10 +463,12 @@ class ScreensTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         showSearch(listOf(fakeApp("Tool").copy(category = Category.TOOLS)))
         rule.onNodeWithText("Tools").performTouchInput { longClick() }
+        rule.onNodeWithText("Rename").performClick()
         rule.onNode(hasSetTextAction() and isFocused()).performTextInput("Handy")
         rule.onNodeWithText("Save").performClick()
         rule.onNode(hasSetTextAction()).assertIsNotFocused()
         rule.onNodeWithText("Handy").performTouchInput { longClick() }
+        rule.onNodeWithText("Rename").performClick()
         rule.onNode(hasSetTextAction() and isFocused()).performTextClearance()
         rule.onNodeWithText("Save").performClick()
         rule.onNodeWithText("Tools").assertIsDisplayed()
@@ -475,7 +516,7 @@ class ScreensTest {
                 HomeWithSearch(
                     rememberReveal(), searching,
                     home = { drag -> HomeScreen(apps, HomeLayout(listOf(maps.id)), actions, 0, null, { searching = true; events += "search" }, {}, {}, onDrag = drag) },
-                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, SearchGroups(), {}, { searching = false; events += "close" }, { _, _ -> }, { _, _ -> }, drag) },
+                    search = { drag -> SearchScreen(apps, HomeLayout(), actions, SearchGroups(), {}, { searching = false; events += "close" }, { _, _ -> }, { _, _ -> }, { _, _ -> }, drag) },
                 )
             }
         }

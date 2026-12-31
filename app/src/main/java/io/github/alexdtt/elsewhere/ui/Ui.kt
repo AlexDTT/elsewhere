@@ -246,12 +246,7 @@ fun AppItem(
             if (choosesGroup && groups != null) {
                 Category.entries.forEach { category ->
                     val isCurrent = category == groups.of(app)
-                    DropdownMenuItem(
-                        text = { Text(groups.name(category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingIcon = { if (isCurrent) Text("✓", Modifier.clearAndSetSemantics {}, fontSize = 16.sp) },
-                        onClick = { menuOpen = false; groups.move(app, category) },
-                        modifier = Modifier.semantics { selected = isCurrent },
-                    )
+                    MenuChoice(groups.name(category), isCurrent) { menuOpen = false; groups.move(app, category) }
                 }
                 return@DropdownMenu
             }
@@ -275,6 +270,15 @@ fun AppItem(
         }
     }
 }
+
+/** One of several choices in a menu, with a tick on the one in use. */
+@Composable
+fun MenuChoice(text: String, isCurrent: Boolean, onClick: () -> Unit) = DropdownMenuItem(
+    text = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    trailingIcon = { if (isCurrent) Text("✓", Modifier.clearAndSetSemantics {}, fontSize = 16.sp) },
+    onClick = onClick,
+    modifier = Modifier.semantics { selected = isCurrent },
+)
 
 /** Moving an icon without dragging it, for people who use a screen reader or a switch. */
 @Composable

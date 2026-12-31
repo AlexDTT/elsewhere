@@ -98,6 +98,8 @@ fun SettingsScreen(
     onUndo: (String) -> Unit,
     ideas: List<String>,
     onIdea: (Int, String) -> Unit,
+    showsNames: Boolean,
+    onShowsNames: (Boolean) -> Unit,
     hasPhoto: Boolean,
     onChoosePhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
@@ -143,6 +145,11 @@ fun SettingsScreen(
                     if (index > 0) Separator()
                     IdeaRow(idea) { onIdea(index, it) }
                 }
+            }
+            Heading(R.string.search)
+            Summary(R.string.search_summary)
+            Section {
+                ToggleRow(R.string.shows_names, showsNames, onShowsNames)
             }
             Heading(R.string.background)
             Summary(R.string.wallpaper_summary)

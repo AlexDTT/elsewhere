@@ -29,6 +29,7 @@ import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.Shortcut
+import io.github.alexdtt.elsewhere.model.TileSize
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -282,6 +283,10 @@ class LauncherViewModel(
     fun moveToGroup(app: AppEntry, category: Category) = changeGroups { with(app, category) }
 
     fun renameGroup(category: Category, name: String) = changeGroups { renamed(category, name) }
+
+    fun resizeGroup(category: Category, size: TileSize) = changeGroups { resized(category, size) }
+
+    fun setShowsNames(on: Boolean) = changeGroups { copy(showsNames = on) }
 
     private fun changeGroups(change: SearchGroups.() -> SearchGroups) {
         val groups = state.value.groups.change()

@@ -26,6 +26,7 @@ import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Shortcut
+import io.github.alexdtt.elsewhere.model.TileSize
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -139,8 +140,25 @@ class LauncherViewModelTest {
     }
 
     @Test fun `stored groups survive and unknown ones are left out`() {
-        val groups = SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Fun"))
-        assertEquals(groups, SearchGroups.from(groups.toTexts() + mapOf("app:c" to "GONE", "name:GONE" to "x", "y" to "z")))
+        val groups = SearchGroups(
+            mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Fun"), mapOf(Category.WORK to TileSize.WIDE), showsNames = false,
+        )
+        val unknown = mapOf("app:c" to "GONE", "name:GONE" to "x", "size:GONE" to "WIDE", "size:PLAY" to "HUGE", "y" to "z")
+        assertEquals(groups, SearchGroups.from(groups.toTexts() + unknown))
+        assertEquals(SearchGroups(), SearchGroups.from(emptyMap()))
+    }
+
+    @Test fun `search choices are kept and can be taken back`() {
+        val launcher = start()
+        launcher.resizeGroup(Category.WORK, TileSize.LARGE)
+        launcher.setShowsNames(false)
+        val kept = start().state.value.groups
+        assertEquals(TileSize.LARGE, kept.size(Category.WORK))
+        assertEquals(TileSize.SMALL, kept.size(Category.MONEY))
+        assertEquals(false, kept.showsNames)
+        launcher.resizeGroup(Category.WORK, TileSize.SMALL)
+        launcher.setShowsNames(true)
+        assertEquals(SearchGroups(), savedGroups)
     }
 
     @Test fun `a new phone can start from a saved setup`() {

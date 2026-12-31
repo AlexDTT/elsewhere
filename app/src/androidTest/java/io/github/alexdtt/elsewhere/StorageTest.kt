@@ -21,6 +21,7 @@ import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
+import io.github.alexdtt.elsewhere.model.TileSize
 import io.github.alexdtt.elsewhere.model.Undo
 import java.io.File
 import org.junit.After
@@ -47,7 +48,7 @@ class StorageTest {
         val file = File(context.cacheDir, "setup.json")
         val saved = SavedSetup(
             HomeLayout(listOf("a/A"), listOf("b/B", "c/C")), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
-            SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Jogos")),
+            SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Jogos"), mapOf(Category.PLAY to TileSize.TALL), showsNames = false),
         )
         assertTrue(BackupStore(context).write("${Uri.fromFile(file)}", saved))
         assertEquals(saved, BackupStore(context).read("${Uri.fromFile(file)}"))
