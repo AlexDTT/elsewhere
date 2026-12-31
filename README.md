@@ -48,7 +48,7 @@
   </tr>
   <tr>
     <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Hold an icon and drag it to where you want it. Your own photo sits behind them.</td>
-    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Move an app to another group or rename the groups.</td>
+    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Move apps between groups. Give the groups other sizes and names, or hide the names.</td>
   </tr>
   <tr>
     <td valign="top"><strong>Your setup in a file</strong><br>Save your rules, home screen, search groups and ideas, for example for a new phone. Restoring them later follows the same rules as any looser change.</td>
@@ -155,7 +155,10 @@ Your build is signed with your computer's debug key, unless you make your own ke
 | Move an app | Hold its icon, then drag it. It can go into the dock too |
 | Use an app's shortcuts, such as a new event | Hold its icon. Distracting apps have none, so nothing skips the pause |
 | Move an app to another search group | Hold its icon in search and tap **Move to group** |
-| Rename a search group | Hold its name. Leave the name empty to get the original back |
+| Open the best match | Type part of its name and press Enter |
+| Change the size of a search group | Hold its name and tap **Size** |
+| Rename a search group | Hold its name and tap **Rename**. Leave the name empty to get the original back |
+| Open search with the keyboard ready | Turn it on under **Search** in the settings |
 | Uninstall an app | Hold its icon and tap **Uninstall**. Apps that came with the phone don't have this |
 | Change an app's notifications | Hold its icon and tap **App info** |
 | Open the settings | Hold an empty part of the home screen |
