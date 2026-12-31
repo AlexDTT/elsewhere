@@ -72,6 +72,52 @@ class HomeWidgetTest {
         assertNull(HomeLayout.at(grid, 3, 0))
     }
 
+    @Test fun `groups and widgets in search share one order`() {
+        val names = Category.entries.map { it.name }
+        val shown = names.toSet()
+        val first = HomeWidget(1, TileSize.WIDE, "a.b/.C")
+        val second = HomeWidget(2, TileSize.SMALL, "a.b/.D")
+        assertEquals(names, SearchGroups().tiles(shown))
+        val groups = SearchGroups().withWidget(first).withWidget(second)
+        assertEquals(listOf(second.id, first.id) + names, groups.tiles(shown + first.id + second.id))
+        assertEquals(names, groups.tiles(shown))
+        assertEquals(listOf(second.id, names[0], first.id), groups.placed(first.id, names[1]).tiles(shown + first.id + second.id).take(3))
+        assertEquals(first.id, groups.placed(first.id, null).tiles(shown + first.id).last())
+        assertEquals(listOf(names[2], names[0], names[1]), SearchGroups().placed(names[2], names[0]).tiles(shown).take(3))
+        val tall = first.copy(size = TileSize.TALL)
+        assertEquals(listOf(second, tall), groups.replaced(first, tall).widgets)
+        assertEquals(listOf(second), groups.without(first).widgets)
+    }
+
+    @Test fun `every step moves a tile where it can be seen`() {
+        val small = TileSize.SMALL
+        val wide = TileSize.WIDE
+        assertEquals(1, nextPlace(listOf(small, small), 0, later = true))
+        assertNull(nextPlace(listOf(small, small), 0, later = false))
+        // Behind one small tile, a second one fills the gap and the wide one stays put.
+        val sizes = listOf(small, wide, small, small)
+        assertEquals(3, nextPlace(sizes, 1, later = true))
+        assertEquals(0, nextPlace(sizes, 1, later = false))
+        assertNull(nextPlace(listOf(small, wide, small), 1, later = true))
+        assertNull(nextPlace(listOf(wide), 0, later = true))
+    }
+
+    @Test fun `the order in search survives being saved and nonsense is left out`() {
+        val widget = HomeWidget(1, TileSize.WIDE, "a.b/.C")
+        val groups = SearchGroups().withWidget(widget).placed(Category.entries[3].name, widget.id)
+        assertEquals(groups, SearchGroups.from(groups.toTexts()))
+        val messy = listOf(widget.id, "NEW_GROUP", widget.copy(size = TileSize.TALL).id, "widget:x", Category.entries[0].name, Category.entries[0].name)
+        assertEquals(listOf(widget.id, Category.entries[0].name), SearchGroups.from(mapOf("order" to messy.joinToString("\n"))).order)
+    }
+
+    @Test fun `a widget in a file has only one place`() {
+        val home = HomeWidget(1, TileSize.SMALL, "a.b/.C")
+        val other = HomeWidget(2, TileSize.SMALL, "a.b/.C")
+        val setup = SavedSetup(HomeLayout(grid = listOf(home.id)), Rules(), emptyList(), SearchGroups().withWidget(home).withWidget(other)).checked()
+        assertEquals(listOf(home), setup.layout.widgets)
+        assertEquals(listOf(other), setup.groups.widgets)
+    }
+
     @Test fun `a file with too much or twice the same widget is put right`() {
         val wide = HomeWidget(1, TileSize.WIDE, "a.b/.C")
         val messy = HomeLayout(listOf(wide.id, "d/Main"), listOf(wide.id, wide.copy(size = TileSize.SMALL).id) + apps(20))

@@ -23,3 +23,14 @@ fun placeTiles(sizes: List<TileSize>): List<Spot> {
             .also { taken += squares(it) }
     }
 }
+
+/** The nearest place in the list where the tile at [index] is really seen earlier or [later]. The one next to it may only fill a gap. */
+fun nextPlace(sizes: List<TileSize>, index: Int, later: Boolean): Int? {
+    fun position(spot: Spot) = spot.row * TileSize.ACROSS + spot.column
+    val now = position(placeTiles(sizes)[index])
+    val places = if (later) index + 1..sizes.lastIndex else index - 1 downTo 0
+    return places.firstOrNull { place ->
+        val then = position(placeTiles(sizes.toMutableList().apply { add(place, removeAt(index)) })[place])
+        if (later) then > now else then < now
+    }
+}

@@ -1,8 +1,8 @@
 package io.github.alexdtt.elsewhere.model
 
-/** A widget on the home screen. Android knows it by its [number], and [provider] is the part of an app that fills it. */
+/** A widget on the home screen or among the search groups. Android knows it by its [number], and [provider] is the part of an app that fills it. */
 data class HomeWidget(val number: Int, val size: TileSize, val provider: String) {
-    /** Holds everything about it, so it sits among the apps of a [HomeLayout] and is saved like them. */
+    /** Holds everything about it, so it can sit among apps or groups and is saved like them. */
     val id get() = "$MARK$number:${size.name}:$provider"
 
     val packageName get() = provider.substringBefore('/')
