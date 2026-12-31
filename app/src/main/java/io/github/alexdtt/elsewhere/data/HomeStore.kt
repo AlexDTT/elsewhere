@@ -7,6 +7,7 @@ import android.telecom.TelecomManager
 import androidx.core.content.edit
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 
 /** Keeps the home screen layout on the phone. */
 class HomeStore(private val context: Context) : LayoutSource {
@@ -14,14 +15,17 @@ class HomeStore(private val context: Context) : LayoutSource {
 
     override fun load(apps: List<AppEntry>): HomeLayout {
         if (!prefs.contains(DOCK)) return defaults(apps).also(::save)
-        return HomeLayout(read(DOCK), read(GRID))
+        return HomeLayout(read(DOCK), read(GRID), loadLook())
     }
+
+    override fun loadLook() = HomeLook.from(prefs.all.mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap())
 
     fun isSaved() = prefs.contains(DOCK)
 
     override fun save(layout: HomeLayout) = prefs.edit {
         putString(DOCK, layout.dock.joinToString("\n"))
         putString(GRID, layout.grid.joinToString("\n"))
+        layout.look.toTexts().forEach(::putString)
     }
 
     private fun read(key: String) = prefs.getString(key, "").orEmpty().lines().filter { it.isNotEmpty() }

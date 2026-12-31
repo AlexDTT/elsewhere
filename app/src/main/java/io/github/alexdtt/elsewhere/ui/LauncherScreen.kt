@@ -44,6 +44,7 @@ fun LauncherScreen(
             is Screen.Confirm, is Screen.Restore -> viewModel.show(Screen.Settings)
             Screen.Setup -> viewModel.setupBack()
             Screen.Widgets(forSearch = true) -> viewModel.show(Screen.Search)
+            Screen.Clock(fromSettings = true) -> viewModel.show(Screen.Settings)
             else -> viewModel.showHome() // On the home screen itself, Back does nothing.
         }
     }
@@ -100,6 +101,8 @@ fun LauncherScreen(
                             onNotifications = viewModel::openNotifications,
                             onDrag = onDrag,
                             widgets = widgets.copy(add = { viewModel.show(Screen.Widgets()) }, move = viewModel::moveWidget),
+                            onCustomiseClock = { viewModel.show(Screen.Clock()) },
+                            onPlaceClock = { height, side -> viewModel.changeLook { copy(height = height, side = side) } },
                         )
                     },
                     search = { onDrag ->
@@ -148,6 +151,9 @@ fun LauncherScreen(
                     onStartsTyping = viewModel::setStartsTyping,
                     showsNames = state.groups.showsNames,
                     onShowsNames = viewModel::setShowsNames,
+                    showsAppNames = state.layout.look.showsAppNames,
+                    onShowsAppNames = { on -> viewModel.changeLook { copy(showsAppNames = on) } },
+                    onCustomiseClock = { viewModel.show(Screen.Clock(fromSettings = true)) },
                     hasPhoto = state.background?.isCustom == true,
                     onChoosePhoto = onChoosePhoto,
                     onRemovePhoto = viewModel::removePhoto,
@@ -159,6 +165,7 @@ fun LauncherScreen(
                     list = settingsList,
                 )
                 is Screen.Widgets -> WidgetsScreen(state.installed.all, state.allowedKinds, viewModel::widgetPreview, viewModel::addWidget)
+                is Screen.Clock -> ClockScreen(state.now, state.layout.look, state.background, viewModel::changeLook)
                 is Screen.Confirm -> ConfirmScreen(
                     screen.choice, screen.app, state.rules, state.minute,
                     onKeep = { viewModel.show(Screen.Settings) },

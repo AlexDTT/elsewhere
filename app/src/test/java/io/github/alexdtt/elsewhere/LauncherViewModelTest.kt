@@ -16,8 +16,12 @@ import io.github.alexdtt.elsewhere.data.WidgetSource
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
 import io.github.alexdtt.elsewhere.model.Category
+import io.github.alexdtt.elsewhere.model.ClockHeight
+import io.github.alexdtt.elsewhere.model.ClockSide
+import io.github.alexdtt.elsewhere.model.ClockSize
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.InstalledApps
@@ -96,6 +100,7 @@ class LauncherViewModelTest {
         },
         object : LayoutSource {
             override fun load(apps: List<AppEntry>) = savedLayout
+            override fun loadLook() = savedLayout.look
             override fun save(layout: HomeLayout) { savedLayout = layout }
         },
         object : RulesSource {
@@ -331,6 +336,27 @@ class LauncherViewModelTest {
         assertEquals(noteList.provider to TileSize.WIDE, again.provider to again.size)
         assertEquals(setOf(again.number), launcher.state.value.readyWidgets)
         assertEquals(HomeLayout(), savedLayout)
+    }
+
+    @Test fun `the clock moves and changes and only a tall widget can be in its way`() {
+        asks = false
+        val launcher = start()
+        launcher.changeLook { copy(height = ClockHeight.MIDDLE, side = ClockSide.LEFT) }
+        launcher.changeLook { copy(size = ClockSize.SMALL, showsAppNames = false) }
+        val look = HomeLook(ClockHeight.MIDDLE, ClockSide.LEFT, ClockSize.SMALL, showsAppNames = false)
+        assertEquals(look, savedLayout.look)
+        launcher.addWidget(noteList, TileSize.TALL)
+        assertEquals(listOf<Event>(Event.Message(R.string.clock_and_tall)), events)
+        launcher.addWidget(noteList, TileSize.SMALL)
+        launcher.resizeWidget(savedLayout.widgets.single(), TileSize.TALL)
+        assertEquals(TileSize.SMALL, savedLayout.widgets.single().size)
+        launcher.changeLook { copy(height = ClockHeight.TOP) }
+        launcher.resizeWidget(savedLayout.widgets.single(), TileSize.TALL)
+        launcher.changeLook { copy(height = ClockHeight.MIDDLE) }
+        assertEquals(TileSize.TALL, savedLayout.widgets.single().size)
+        assertEquals(ClockHeight.TOP, savedLayout.look.height)
+        assertEquals(List(3) { Event.Message(R.string.clock_and_tall) }, events)
+        assertEquals(savedLayout.look, start().state.value.layout.look)
     }
 
     @Test fun `numbers left behind by a closed launcher are given back`() {

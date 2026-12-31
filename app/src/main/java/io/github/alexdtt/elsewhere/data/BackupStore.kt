@@ -3,6 +3,7 @@ package io.github.alexdtt.elsewhere.data
 import android.content.Context
 import androidx.core.net.toUri
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.SearchGroups
@@ -19,6 +20,7 @@ class BackupStore(private val context: Context) : BackupSource {
             .put(FORMAT, 1)
             .put(DOCK, JSONArray(saved.layout.dock))
             .put(GRID, JSONArray(saved.layout.grid))
+            .put(LOOK, JSONObject(saved.layout.look.toTexts()))
             .put(RULES, JSONObject(saved.rules.values))
             .put(IDEAS, JSONArray(saved.ideas))
             .put(GROUPS, JSONObject(saved.groups.toTexts()))
@@ -34,10 +36,13 @@ class BackupStore(private val context: Context) : BackupSource {
         if (json.getInt(FORMAT) != 1) return@works null
         val rules = json.getJSONObject(RULES)
         SavedSetup(
-            HomeLayout(json.getJSONArray(DOCK).texts(), json.getJSONArray(GRID).texts()),
+            HomeLayout(
+                json.getJSONArray(DOCK).texts(), json.getJSONArray(GRID).texts(),
+                HomeLook.from(json.optJSONObject(LOOK)?.texts().orEmpty()), // Older files have none.
+            ),
             Rules(rules.texts()),
             json.getJSONArray(IDEAS).texts(),
-            SearchGroups.from(json.optJSONObject(GROUPS)?.texts().orEmpty()), // Older files have none.
+            SearchGroups.from(json.optJSONObject(GROUPS)?.texts().orEmpty()), // Nor these.
         ).checked()
     }
 
@@ -70,6 +75,7 @@ class BackupStore(private val context: Context) : BackupSource {
         const val FORMAT = "elsewhere"
         const val DOCK = "dock"
         const val GRID = "grid"
+        const val LOOK = "look"
         const val RULES = "rules"
         const val IDEAS = "ideas"
         const val GROUPS = "groups"

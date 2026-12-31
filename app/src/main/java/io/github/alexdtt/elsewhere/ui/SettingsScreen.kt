@@ -102,6 +102,9 @@ fun SettingsScreen(
     onStartsTyping: (Boolean) -> Unit,
     showsNames: Boolean,
     onShowsNames: (Boolean) -> Unit,
+    showsAppNames: Boolean,
+    onShowsAppNames: (Boolean) -> Unit,
+    onCustomiseClock: () -> Unit,
     hasPhoto: Boolean,
     onChoosePhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
@@ -147,6 +150,12 @@ fun SettingsScreen(
                     if (index > 0) Separator()
                     IdeaRow(idea) { onIdea(index, it) }
                 }
+            }
+            Heading(R.string.home_look)
+            Section {
+                ActionRow(R.string.customise_clock, onCustomiseClock)
+                Separator()
+                ToggleRow(R.string.shows_app_names, showsAppNames, onShowsAppNames)
             }
             Heading(R.string.search)
             Summary(R.string.search_summary)
@@ -251,7 +260,7 @@ fun IdeaRow(saved: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun Heading(@StringRes text: Int) =
+fun Heading(@StringRes text: Int) =
     Text(stringResource(text), Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 6.dp).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable

@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -47,8 +50,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Choice
+import io.github.alexdtt.elsewhere.model.ClockColor
+import io.github.alexdtt.elsewhere.model.ClockFont
+import io.github.alexdtt.elsewhere.model.ClockHeight
+import io.github.alexdtt.elsewhere.model.ClockSide
+import io.github.alexdtt.elsewhere.model.ClockSize
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.Rules
@@ -60,6 +69,7 @@ import io.github.alexdtt.elsewhere.model.TileSize
 import io.github.alexdtt.elsewhere.model.WidgetKind
 import io.github.alexdtt.elsewhere.ui.AppActions
 import io.github.alexdtt.elsewhere.ui.CalmTheme
+import io.github.alexdtt.elsewhere.ui.ClockScreen
 import io.github.alexdtt.elsewhere.ui.ConfirmScreen
 import io.github.alexdtt.elsewhere.ui.HomeScreen
 import io.github.alexdtt.elsewhere.ui.HomeWidgets
@@ -109,6 +119,8 @@ class ScreensTest {
                 onSearch = { events += "search" }, onSettings = { events += "settings" },
                 onClock = { events += "clock" }, onNotifications = { events += "notifications" },
                 widgets = widgets,
+                onCustomiseClock = { events += "customise" },
+                onPlaceClock = { height, side -> events += "clock $height $side" },
             )
         }
     }
@@ -320,7 +332,7 @@ class ScreensTest {
                 apps, rules, { it.defaultGroup }, {}, {}, { events += "window $it" }, { app, group -> events += "${app.label} $group" },
                 now = System.currentTimeMillis(), realNow = 0, onUndo = { events += "undo $it" },
                 listOf("", "Read", ""), { index, text -> events += "idea $index $text" },
-                startsTyping = false, { events += "typing $it" }, showsNames = true, { events += "names $it" }, hasPhoto = false, { events += "photo" }, {}, { events += "wallpaper" }, { events += "home app" },
+                startsTyping = false, { events += "typing $it" }, showsNames = true, { events += "names $it" }, showsAppNames = true, { events += "app names $it" }, { events += "customise" }, hasPhoto = false, { events += "photo" }, {}, { events += "wallpaper" }, { events += "home app" },
                 onSaveSetup = { events += "save" }, onRestoreSetup = { events += "restore" }, onPage = { events += it },
             )
         }
@@ -424,6 +436,65 @@ class ScreensTest {
         showHome(HomeLayout(grid = listOf(agenda.id)), widgets(ready = false))
         rule.onNodeWithText("Tap to add it again").performClick()
         assertEquals(listOf("again 5"), events)
+    }
+
+    /** The part of the clock that is always there. */
+    private fun clock() = rule.onNode(hasClickLabel("Show alarms"))
+
+    private fun hasClickLabel(label: String) =
+        SemanticsMatcher("click label $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+
+    @Test fun theClockSnapsToWhereItIsCarried() {
+        showHome(HomeLayout(grid = listOf(mail.id)))
+        val screen = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        carry(clock(), Offset(40f, screen.height * 0.75f))
+        carry(clock(), Offset(screen.width - 40f, screen.height * 0.4f))
+        assertEquals(listOf("clock BOTTOM LEFT", "clock MIDDLE RIGHT"), events)
+    }
+
+    @Test fun theClockStandsWhereItWasPut() {
+        val ids = listOf(mail.id, notes.id, maps.id) + List(3) { "gone$it/Main" } // Only the ones that are here count.
+        showHome(HomeLayout(grid = ids, look = HomeLook(ClockHeight.BOTTOM, ClockSide.RIGHT, showsDate = false)))
+        val screen = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val time = clock().fetchSemanticsNode().boundsInRoot
+        assertTrue(time.top > screen.height / 2)
+        assertTrue(time.center.x > screen.width / 2)
+        assertTrue(rule.onNodeWithText("Mail").fetchSemanticsNode().boundsInRoot.top < screen.height / 4)
+    }
+
+    @Test fun appsStandAboveAndBelowAClockInTheMiddle() {
+        val many = (1..9).map { fakeApp("App $it") }
+        rule.setContent {
+            CalmTheme { HomeScreen(many, HomeLayout(grid = many.map { it.id }, look = HomeLook(ClockHeight.MIDDLE)), actions, 0, null, {}, {}, {}) }
+        }
+        val time = clock().fetchSemanticsNode().boundsInRoot
+        assertTrue(rule.onNodeWithText("App 8").fetchSemanticsNode().boundsInRoot.bottom <= time.top)
+        assertTrue(rule.onNodeWithText("App 9").fetchSemanticsNode().boundsInRoot.top >= time.bottom)
+    }
+
+    @Test fun holdingTheClockOffersItsStyle() {
+        showHome(HomeLayout())
+        clock().performTouchInput { longClick() }
+        rule.onNodeWithText("Customise clock").performClick()
+        val moves = clock().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move to the middle", "Move to the bottom", "Move to the left", "Move to the right"), moves.map { it.label })
+        rule.runOnUiThread { moves[1].action() }
+        assertEquals(listOf("customise", "clock BOTTOM CENTER"), events)
+    }
+
+    @Test fun hiddenAppNamesAreStillReadOut() {
+        showHome(HomeLayout(grid = listOf(mail.id), look = HomeLook(showsAppNames = false)))
+        rule.onNodeWithText("Mail").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Mail").performClick()
+        assertEquals(listOf("open Mail"), events)
+    }
+
+    @Test fun theClockCanBeStyled() {
+        var look by mutableStateOf(HomeLook())
+        rule.setContent { CalmTheme { ClockScreen(0, look, null) { look = look.it() } } }
+        for (choice in listOf("Small", "Sand", "Serif", "Show the date")) rule.onNodeWithText(choice).performScrollTo().performClick()
+        assertEquals(HomeLook(size = ClockSize.SMALL, color = ClockColor.SAND, font = ClockFont.SERIF, showsDate = false), look)
+        rule.onNodeWithText("Sand").assertIsSelected()
     }
 
     @Test fun aHiddenWidgetIsNotShown() {

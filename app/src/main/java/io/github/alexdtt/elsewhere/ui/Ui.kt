@@ -10,8 +10,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -46,6 +49,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -147,18 +151,23 @@ fun Backdrop(background: Background?, blur: () -> Float, content: @Composable ()
 ) { content() }
 
 /** A see-through panel that blurs the photo behind it. Plain grey without a photo. */
-fun Modifier.frosted(background: Background?, shape: Shape): Modifier = composed {
+fun Modifier.frosted(background: Background?, shape: Shape) = window(background, shape, Color.White.copy(alpha = 0.18f)) { it.blurred }
+
+/** Shows the photo as it is on the home screen, also where the rest of the screen is blurred. */
+fun Modifier.clearView(background: Background?, shape: Shape) = window(background, shape, Color.Black.copy(alpha = 0.15f)) { it.photo }
+
+private fun Modifier.window(background: Background?, shape: Shape, tint: Color, picture: (Background) -> ImageBitmap): Modifier = composed {
     if (background == null) return@composed clip(shape).background(Panel)
     var position by remember { mutableStateOf(Offset.Zero) }
     val root = LocalView.current
     onGloballyPositioned { position = it.positionInRoot() }.clip(shape).drawBehind {
         drawImage(
-            background.blurred,
+            picture(background),
             dstOffset = IntOffset(-position.x.roundToInt(), -position.y.roundToInt()),
             dstSize = IntSize(root.width, root.height),
             filterQuality = FilterQuality.High,
         )
-        drawRect(Color.White.copy(alpha = 0.18f))
+        drawRect(tint)
     }
 }
 
@@ -183,18 +192,25 @@ fun Modifier.announced(title: String) = semantics { paneTitle = title }
 /** Its mark on the icon can't be heard, so a work app is read out with the name Android gives it. */
 fun Modifier.spokenAs(app: AppEntry) = if (app.profile == null) this else semantics { contentDescription = app.spoken }
 
-/** An app as it looks on the home screen: its icon with the name below. */
+/** An app as it looks on the home screen: its icon with the name below. A hidden name keeps its room and is still read out. */
 @Composable
-fun LabelledApp(app: AppEntry, layout: HomeLayout, actions: AppActions, modifier: Modifier = Modifier, drag: HomeDrag? = null) =
+fun LabelledApp(
+    app: AppEntry,
+    layout: HomeLayout,
+    actions: AppActions,
+    modifier: Modifier = Modifier,
+    drag: HomeDrag? = null,
+    showsName: Boolean = true,
+) =
     AppItem(app, layout, actions, modifier.clip(RoundedCornerShape(16.dp)), drag) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIcon(app, 60.dp)
-            Text(
+            AppIcon(app, 60.dp, description = app.spoken.takeIf { !showsName })
+            if (showsName) Text(
                 app.label,
                 Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp).spokenAs(app),
                 style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, shadow = TextShadow),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            ) else Spacer(Modifier.height(5.dp + with(LocalDensity.current) { 16.sp.toDp() }))
         }
     }
 

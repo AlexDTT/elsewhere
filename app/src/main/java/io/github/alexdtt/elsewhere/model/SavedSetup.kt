@@ -21,6 +21,6 @@ data class SavedSetup(
 
     private fun checkedLayout() =
         layout.dock.distinct().filter { HomeWidget.parse(it) == null }.take(HomeLayout.COLUMNS).let { dock ->
-            HomeLayout(dock, HomeLayout.fitting(layout.grid.distinctBy { HomeWidget.parse(it)?.number ?: it }.minus(dock.toSet())))
+            HomeLayout(dock, HomeLayout.fitting(layout.grid.distinctBy { HomeWidget.parse(it)?.number ?: it }.minus(dock.toSet()), layout.look.splitsGrid), layout.look)
         }
 }

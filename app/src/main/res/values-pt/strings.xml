@@ -162,4 +162,30 @@
     <string name="source_code">Código-fonte</string>
     <string name="report_problem">Comunicar um problema</string>
     <string name="cannot_open_page">Nenhum navegador consegue abrir esta página</string>
+
+    <!-- The clock and the home screen's look -->
+    <string name="customise_clock">Personalizar relógio</string>
+    <string name="clock_and_tall">O relógio não pode ficar no meio com um widget alto no ecrã principal.</string>
+    <string name="home_look">Ecrã principal</string>
+    <string name="shows_app_names">Mostrar os nomes das apps</string>
+    <string name="shows_date">Mostrar a data</string>
+    <string name="color">Cor</string>
+    <string name="font">Tipo de letra</string>
+    <string name="clock_small">Pequeno</string>
+    <string name="clock_medium">Médio</string>
+    <string name="clock_large">Grande</string>
+    <string name="color_white">Branco</string>
+    <string name="color_black">Preto</string>
+    <string name="color_sand">Areia</string>
+    <string name="color_green">Verde</string>
+    <string name="color_blue">Azul</string>
+    <string name="font_standard">Normal</string>
+    <string name="font_thin">Fina</string>
+    <string name="font_serif">Serifada</string>
+    <string name="move_top">Mover para cima</string>
+    <string name="move_middle">Mover para o meio</string>
+    <string name="move_bottom">Mover para baixo</string>
+    <string name="move_left">Mover para a esquerda</string>
+    <string name="move_center">Mover para o centro</string>
+    <string name="move_right">Mover para a direita</string>
 </resources>

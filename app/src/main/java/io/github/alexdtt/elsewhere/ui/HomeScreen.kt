@@ -1,6 +1,5 @@
 package io.github.alexdtt.elsewhere.ui
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,22 +31,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
@@ -55,9 +58,11 @@ import androidx.compose.ui.zIndex
 import io.github.alexdtt.elsewhere.R
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
+import io.github.alexdtt.elsewhere.model.ClockHeight
+import io.github.alexdtt.elsewhere.model.ClockSide
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 import io.github.alexdtt.elsewhere.model.HomeWidget
-import java.util.Date
 
 @Composable
 fun HomeScreen(
@@ -72,25 +77,41 @@ fun HomeScreen(
     onNotifications: () -> Unit = {},
     onDrag: Drag = {},
     widgets: HomeWidgets = HomeWidgets(),
+    onCustomiseClock: () -> Unit = {},
+    onPlaceClock: (ClockHeight, ClockSide) -> Unit = { _, _ -> },
 ) {
     val byId = remember(apps) { apps.associateBy { it.id } }
     val drag = rememberHomeDrag()
     val moving = drag.item
     val present = byId.keys + widgets.shown.keys
     // While something is in hand, the others already show how it would look. Without room, nothing moves.
-    val shown = moving?.let { item -> drag.spot?.let { layout.moved(item.id, it.inDock, it.before, present) } } ?: layout
-    val grid = HomeLayout.fitting(shown.grid.filter { it in present })
-    val starts = HomeLayout.arrange(grid).orEmpty()
+    val shown = moving?.let { item ->
+        when (val spot = drag.spot) {
+            is Spot.Among -> layout.moved(item.id, spot.inDock, spot.before, present)
+            is Spot.ForClock -> layout.withLook(layout.look.copy(height = spot.height, side = spot.side), present)
+            null -> null
+        }
+    } ?: layout
+    val look = shown.look
+    val grid = HomeLayout.fitting(shown.grid.filter { it in present }, look.splitsGrid)
+    val starts = HomeLayout.arrange(grid, look.splitsGrid).orEmpty()
     var menuAt by remember { mutableStateOf<Offset?>(null) }
     val dock = shown.dock.mapNotNull(byId::get)
     Box(
         Modifier.fillMaxSize().dragsItems(
             drag,
-            spotAt = { item, at -> drag.spotAt(item, at, layout.grid.filter { it != item.id && it in present }, layout.dock.filter { it != item.id && it in byId }) },
+            spotAt = { item, at ->
+                val others = layout.grid.filter { it != item.id && it in present }
+                drag.spotAt(item, at, others, layout.dock.filter { it != item.id && it in byId }, layout.look.splitsGrid)
+            },
             onDrop = { item, spot ->
-                when (item) {
-                    is HomeItem.App -> actions.move(item.app, spot.inDock, spot.before)
-                    is HomeItem.Widget -> widgets.move(item.widget, spot.before)
+                when (spot) {
+                    is Spot.ForClock -> onPlaceClock(spot.height, spot.side)
+                    is Spot.Among -> when (item) {
+                        is HomeItem.App -> actions.move(item.app, spot.inDock, spot.before)
+                        is HomeItem.Widget -> widgets.move(item.widget, spot.before)
+                        HomeItem.Clock -> Unit
+                    }
                 }
             },
         ),
@@ -100,16 +121,27 @@ fun HomeScreen(
                 .pointerInput(Unit) { detectTapGestures(onLongPress = { menuAt = it }) }.safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Clock(now, onClock, Modifier.padding(top = 16.dp, bottom = 20.dp))
-            HomeGrid(grid, starts, Modifier.zIndex(if (moving is HomeItem.Widget) 1f else 0f).padding(horizontal = 16.dp).onGloballyPositioned { drag.grid = it.boundsInRoot() }, { drag.rowHeight = it }) {
+            HomeGrid(
+                grid, starts, look,
+                // A widget or the clock in hand can pass over the dock.
+                Modifier.weight(1f).zIndex(if (moving == null || moving is HomeItem.App) 0f else 1f).padding(horizontal = 16.dp)
+                    .onGloballyPositioned { drag.grid = it.boundsInRoot() },
+                onRows = { drag.rows = it },
+                clock = {
+                    HomeClock(
+                        now, look, drag, onClock, onCustomiseClock, onPlaceClock,
+                        // At the sides it lines up with the icons.
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 20.dp).inPlaceOrHand(HomeItem.Clock.id, drag, (-10).dp),
+                    )
+                },
+            ) {
                 grid.forEach { id ->
                     val widget = HomeWidget.parse(id)
                     // A widget keeps its number when its size changes, so it doesn't have to be drawn again.
-                    if (widget != null) key(widget.number) { WidgetTile(widget, moves(widget.id, layout.grid) { widgets.move(widget, it) }, widgets, Modifier.inPlaceOrHand(id, drag).padding(6.dp), Modifier.frosted(background, RectangleShape), drag) }
-                    else byId[id]?.let { key(id) { LabelledApp(it, layout, actions, Modifier.inPlace(id, drag).fillMaxWidth(), drag) } }
+                    if (widget != null) key(widget.number) { WidgetTile(widget, moves(widget.id, layout.grid) { widgets.move(widget, it) }, widgets, Modifier.inPlaceOrHand(id, drag, 6.dp).padding(6.dp), Modifier.frosted(background, RectangleShape), drag) }
+                    else byId[id]?.let { key(id) { LabelledApp(it, layout, actions, Modifier.inPlace(id, drag).fillMaxWidth(), drag, look.showsAppNames) } }
                 }
             }
-            Spacer(Modifier.weight(1f))
             SearchPill(background, onSearch)
             Dock(dock, layout, actions, background, drag)
             Spacer(Modifier.height(8.dp))
@@ -129,17 +161,29 @@ fun HomeScreen(
     }
 }
 
-/** Remembers where an icon belongs and slides there. Its place stays empty while it is in hand. */
+/** Remembers where an icon belongs and slides there. While it is in hand, only its shadow is there. */
 private fun Modifier.inPlace(id: String, drag: HomeDrag) = this
     .onGloballyPositioned { drag.places[id] = it.boundsInRoot() }
     .slidesToPlace()
+    .drawBehind {
+        if (drag.item?.id != id) return@drawBehind
+        val side = 60.dp.toPx()
+        // In the grid the icon has its name below. In the dock it is alone.
+        val top = if (size.height > side + 1) 6.dp.toPx() else 0f
+        landing(Offset((size.width - side) / 2, top), Size(side, side), side * 0.2f)
+    }
     .graphicsLayer { alpha = if (drag.item?.id == id) 0f else 1f }
 
-/** The same for a widget, but it follows the finger itself, because only its app can draw it. */
-private fun Modifier.inPlaceOrHand(id: String, drag: HomeDrag) = this
+/** The same for a widget or the clock, but they follow the finger themselves and leave their shadow where they land. */
+private fun Modifier.inPlaceOrHand(id: String, drag: HomeDrag, inset: Dp) = this
     .zIndex(if (drag.item?.id == id) 1f else 0f)
     .onGloballyPositioned { drag.places[id] = it.boundsInRoot() }
     .slidesToPlace(isCarried = { drag.item?.id == id })
+    .drawBehind {
+        if (drag.item?.id != id) return@drawBehind
+        val gap = inset.toPx()
+        landing(Offset(gap, gap), Size(size.width - 2 * gap, size.height - 2 * gap), 22.dp.toPx())
+    }
     .graphicsLayer {
         val place = drag.places[id]
         if (drag.item?.id != id || place == null) return@graphicsLayer
@@ -150,24 +194,63 @@ private fun Modifier.inPlaceOrHand(id: String, drag: HomeDrag) = this
         scaleY = 1.04f
     }
 
-/** Rows of icons with widgets among them. One layout for everything, so whatever changes rows can slide there. */
+/** Shows where something in hand will land. The light edge keeps it visible on a dark photo. */
+private fun DrawScope.landing(at: Offset, size: Size, corner: Float) {
+    drawRoundRect(Color.Black.copy(alpha = 0.32f), at, size, CornerRadius(corner))
+    drawRoundRect(Ink.copy(alpha = 0.55f), at, size, CornerRadius(corner), style = Stroke(1.5.dp.toPx()))
+}
+
+/**
+ * Rows of icons with widgets among them, and the [clock] above, between or below them. One layout for everything, so
+ * whatever changes rows can slide there.
+ */
 @Composable
-private fun HomeGrid(ids: List<String>, starts: List<Int>, modifier: Modifier, onRowHeight: (Int) -> Unit, items: @Composable () -> Unit) {
+private fun HomeGrid(
+    ids: List<String>,
+    starts: List<Int>,
+    look: HomeLook,
+    modifier: Modifier,
+    onRows: (Rows) -> Unit,
+    clock: @Composable () -> Unit,
+    items: @Composable () -> Unit,
+) {
     val sizes = remember(ids) { ids.map { id -> HomeWidget.parse(id)?.let { it.columns to it.rows } } }
-    Layout(items, modifier.fillMaxWidth()) { measurables, limits ->
+    Layout({ clock(); items() }, modifier.fillMaxWidth()) { measurables, limits ->
+        val time = measurables.first().measure(Constraints(maxWidth = limits.maxWidth))
+        val others = measurables.drop(1)
         val width = limits.maxWidth / HomeLayout.COLUMNS
-        val icons = measurables.mapIndexed { index, item -> if (sizes[index] == null) item.measure(Constraints.fixedWidth(width)) else null }
+        val icons = others.mapIndexed { index, item -> if (sizes[index] == null) item.measure(Constraints.fixedWidth(width)) else null }
         // An icon with its name below, also when there is none to measure.
         val iconHeight = icons.maxOfOrNull { it?.height ?: 0 }?.takeIf { it > 0 } ?: (77.dp.roundToPx() + 16.sp.roundToPx())
         val rowHeight = iconHeight + 4.dp.roundToPx()
-        onRowHeight(rowHeight)
-        val placeables = measurables.mapIndexed { index, item ->
+        val lines = Rows(
+            rowHeight,
+            top = if (look.height == ClockHeight.TOP) time.height else 8.dp.roundToPx(),
+            gap = if (look.height == ClockHeight.MIDDLE) time.height else 0,
+        )
+        onRows(lines)
+        val placeables = others.mapIndexed { index, item ->
             icons[index] ?: sizes[index]!!.let { (columns, rows) -> item.measure(Constraints.fixed(columns * width, rows * rowHeight)) }
         }
-        val rows = sizes.indices.maxOfOrNull { starts[it] / HomeLayout.COLUMNS + (sizes[it]?.second ?: 1) } ?: 0
-        layout(limits.maxWidth, rows * rowHeight) {
+        val used = (sizes.indices.maxOfOrNull { starts[it] / HomeLayout.COLUMNS + (sizes[it]?.second ?: 1) } ?: 0) * rowHeight
+        val height = limits.maxHeight
+        layout(limits.maxWidth, height) {
+            time.place(
+                when (look.side) {
+                    ClockSide.LEFT -> 0
+                    ClockSide.CENTER -> (limits.maxWidth - time.width) / 2
+                    ClockSide.RIGHT -> limits.maxWidth - time.width
+                },
+                when (look.height) {
+                    ClockHeight.TOP -> 0
+                    ClockHeight.MIDDLE -> lines.top + HomeLayout.HALF * rowHeight
+                    ClockHeight.BOTTOM -> maxOf(lines.top + used, height - time.height)
+                },
+            )
             placeables.forEachIndexed { index, item ->
-                item.placeRelative(starts[index] % HomeLayout.COLUMNS * width, starts[index] / HomeLayout.COLUMNS * rowHeight)
+                val row = starts[index] / HomeLayout.COLUMNS
+                val y = lines.top + row * rowHeight + if (row >= HomeLayout.HALF) lines.gap else 0
+                item.placeRelative(starts[index] % HomeLayout.COLUMNS * width, y)
             }
         }
     }
@@ -208,27 +291,5 @@ private fun Dock(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions, 
                 }
             }
         }
-    }
-}
-
-/** Tapping it opens the clock app, for alarms and timers. */
-@Composable
-private fun Clock(now: Long, onClick: () -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
-    val locale = LocalConfiguration.current.locales[0]
-    val date = Date(now)
-    val time = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
-    Column(
-        modifier.clickable(interactionSource = null, indication = null, onClickLabel = stringResource(R.string.show_alarms), onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), date).toString(),
-            style = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium, shadow = TextShadow),
-        )
-        Text(
-            DateFormat.format(time, date).toString(),
-            style = TextStyle(fontSize = 80.sp, lineHeight = 88.sp, fontWeight = FontWeight.Medium, shadow = TextShadow),
-        )
     }
 }

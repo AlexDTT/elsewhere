@@ -19,11 +19,11 @@ class HomeWidgetTest {
     }
 
     @Test fun `apps flow around widgets`() {
-        assertEquals(listOf(0, 1, 2, 3, 4), HomeLayout.arrange(apps(5)))
-        assertEquals(listOf(0, 2, 3, 6, 7, 8), HomeLayout.arrange(listOf(widget(TileSize.SMALL)) + apps(5)))
-        assertEquals(listOf(0, 1, 2, 3, 4, 12), HomeLayout.arrange(apps(4) + widget(TileSize.WIDE) + "x/Main"))
-        assertEquals(listOf(0, 1, 4, 5, 2), HomeLayout.arrange(apps(4) + widget(TileSize.TALL)))
-        assertEquals(listOf(0, 2), HomeLayout.arrange(listOf(widget(TileSize.SMALL), widget(TileSize.SMALL))))
+        assertEquals(listOf(0, 1, 2, 3, 4), HomeLayout.arrange(apps(5), split = false))
+        assertEquals(listOf(0, 2, 3, 6, 7, 8), HomeLayout.arrange(listOf(widget(TileSize.SMALL)) + apps(5), split = false))
+        assertEquals(listOf(0, 1, 2, 3, 4, 12), HomeLayout.arrange(apps(4) + widget(TileSize.WIDE) + "x/Main", split = false))
+        assertEquals(listOf(0, 1, 4, 5, 2), HomeLayout.arrange(apps(4) + widget(TileSize.TALL), split = false))
+        assertEquals(listOf(0, 2), HomeLayout.arrange(listOf(widget(TileSize.SMALL), widget(TileSize.SMALL)), split = false))
     }
 
     @Test fun `everything that has enough cells fits without overlapping`() {
@@ -33,11 +33,11 @@ class HomeWidgetTest {
         for (mix in mixes) {
             val room = HomeLayout.GRID_SIZE - mix.sumOf { it.columns * it.rows * 4 }
             // A wide and a tall one cross each other wherever they are.
-            if (room < 0 || TileSize.WIDE in mix && TileSize.TALL in mix) { assertNull("$mix", HomeLayout.arrange(mix.map(::widget))); continue }
+            if (room < 0 || TileSize.WIDE in mix && TileSize.TALL in mix) { assertNull("$mix", HomeLayout.arrange(mix.map(::widget), split = false)); continue }
             for (first in 0..room) for (between in listOf(0, room - first)) {
                 val widgets = mix.map(::widget)
                 val grid = apps(first) + widgets.take(1) + (1..between).map { "between$it/Main" } + widgets.drop(1)
-                val starts = HomeLayout.arrange(grid)
+                val starts = HomeLayout.arrange(grid, split = false)
                 assertNotNull("$mix after $first", starts)
                 val cells = grid.zip(starts!!).flatMap { (id, start) ->
                     val widget = HomeWidget.parse(id) ?: return@flatMap listOf(start)
@@ -50,6 +50,42 @@ class HomeWidgetTest {
             val full = apps(room) + mix.map(::widget)
             assertNull(HomeLayout(grid = full).withInGrid("one/more", full.toSet()))
         }
+    }
+
+    @Test fun `a clock in the middle leaves two halves`() {
+        val sizes = listOf(TileSize.SMALL, TileSize.WIDE)
+        val mixes = listOf(emptyList<TileSize>()) + sizes.map(::listOf) + sizes.flatMap { a -> sizes.map { listOf(a, it) } } +
+            listOf(List(3) { TileSize.SMALL }, List(4) { TileSize.SMALL }, listOf(TileSize.SMALL, TileSize.WIDE, TileSize.SMALL))
+        for (mix in mixes) {
+            val room = HomeLayout.GRID_SIZE - mix.sumOf { it.columns * it.rows * 4 }
+            for (first in 0..room) {
+                val grid = apps(first) + mix.map(::widget) + (1..room - first).map { "after$it/Main" }
+                val starts = HomeLayout.arrange(grid, split = true)
+                assertNotNull("$mix after $first", starts)
+                grid.zip(starts!!).forEach { (id, start) -> if (HomeWidget.parse(id) != null) assertTrue("$mix", start / 4 in listOf(0, 2)) }
+            }
+        }
+        assertNull(HomeLayout.arrange(listOf(widget(TileSize.TALL)), split = true))
+    }
+
+    @Test fun `the clock only goes to the middle without a tall widget`() {
+        val middle = HomeLook(height = ClockHeight.MIDDLE)
+        val tall = widget(TileSize.TALL)
+        val layout = HomeLayout(grid = listOf("a/Main", tall))
+        assertNull(layout.withLook(middle, layout.grid.toSet()))
+        assertEquals(ClockHeight.BOTTOM, layout.withLook(HomeLook(height = ClockHeight.BOTTOM), emptySet())?.look?.height)
+        assertEquals(HomeLayout(grid = listOf("a/Main"), look = middle), layout.withLook(middle, setOf("a/Main")))
+        assertNull(HomeLayout(look = middle).withInGrid(tall, setOf(tall)))
+        assertEquals(listOf("b/Main"), HomeLayout(grid = listOf("a/Main", "b/Main"), look = middle).without("a/Main").grid)
+        assertEquals(middle, HomeLayout(grid = listOf("a/Main"), look = middle).without("a/Main").look)
+        assertEquals(listOf("a/Main"), SavedSetup(layout.copy(look = middle), Rules(), emptyList()).checked().layout.grid)
+    }
+
+    @Test fun `the look survives being saved and starts as it always was`() {
+        val look = HomeLook(ClockHeight.BOTTOM, ClockSide.LEFT, ClockSize.SMALL, ClockColor.SAND, ClockFont.SERIF, showsDate = false, showsAppNames = false)
+        assertEquals(look, HomeLook.from(look.toTexts()))
+        assertEquals(HomeLook(), HomeLook.from(emptyMap()))
+        assertEquals(HomeLook(), HomeLook.from(HomeLook().toTexts().mapValues { "new" }))
     }
 
     @Test fun `a widget changes size in its place only when there is room`() {
@@ -65,11 +101,11 @@ class HomeWidgetTest {
     @Test fun `a finger over any part of a widget points at it`() {
         val wide = widget(TileSize.WIDE)
         val grid = listOf("a/Main", "b/Main", wide, "c/Main")
-        assertEquals("b/Main", HomeLayout.at(grid, 0, 1))
-        assertEquals("c/Main", HomeLayout.at(grid, 0, 2))
-        assertEquals(wide, HomeLayout.at(grid, 0, 3))
-        assertEquals(wide, HomeLayout.at(grid, 2, 3))
-        assertNull(HomeLayout.at(grid, 3, 0))
+        assertEquals("b/Main", HomeLayout.at(grid, 0, 1, split = false))
+        assertEquals("c/Main", HomeLayout.at(grid, 0, 2, split = false))
+        assertEquals(wide, HomeLayout.at(grid, 0, 3, split = false))
+        assertEquals(wide, HomeLayout.at(grid, 2, 3, split = false))
+        assertNull(HomeLayout.at(grid, 3, 0, split = false))
     }
 
     @Test fun `groups and widgets in search share one order`() {

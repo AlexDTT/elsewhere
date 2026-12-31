@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
@@ -29,6 +30,9 @@ interface AppSource {
 
 interface LayoutSource {
     fun load(apps: List<AppEntry>): HomeLayout
+
+    /** Known before the apps are, so the clock starts out in its place. */
+    fun loadLook(): HomeLook
     fun save(layout: HomeLayout)
 }
 

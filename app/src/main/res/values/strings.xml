@@ -161,4 +161,30 @@
     <string name="source_code">Source code</string>
     <string name="report_problem">Report a problem</string>
     <string name="cannot_open_page">No browser can open this page</string>
+
+    <!-- The clock and the home screen's look -->
+    <string name="customise_clock">Customise clock</string>
+    <string name="clock_and_tall">The clock can\'t stand in the middle with a tall widget on the home screen.</string>
+    <string name="home_look">Home screen</string>
+    <string name="shows_app_names">Show app names</string>
+    <string name="shows_date">Show the date</string>
+    <string name="color">Colour</string>
+    <string name="font">Font</string>
+    <string name="clock_small">Small</string>
+    <string name="clock_medium">Medium</string>
+    <string name="clock_large">Large</string>
+    <string name="color_white">White</string>
+    <string name="color_black">Black</string>
+    <string name="color_sand">Sand</string>
+    <string name="color_green">Green</string>
+    <string name="color_blue">Blue</string>
+    <string name="font_standard">Standard</string>
+    <string name="font_thin">Thin</string>
+    <string name="font_serif">Serif</string>
+    <string name="move_top">Move to the top</string>
+    <string name="move_middle">Move to the middle</string>
+    <string name="move_bottom">Move to the bottom</string>
+    <string name="move_left">Move to the left</string>
+    <string name="move_center">Move to the centre</string>
+    <string name="move_right">Move to the right</string>
 </resources>

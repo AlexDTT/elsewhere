@@ -13,8 +13,11 @@ import io.github.alexdtt.elsewhere.data.RulesStore
 import io.github.alexdtt.elsewhere.data.SetupStore
 import io.github.alexdtt.elsewhere.data.WidgetRepository
 import io.github.alexdtt.elsewhere.model.Category
+import io.github.alexdtt.elsewhere.model.ClockColor
+import io.github.alexdtt.elsewhere.model.ClockHeight
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.OpensToday
@@ -61,7 +64,7 @@ class StorageTest {
     @Test fun aSavedFileComesBackUnchanged() {
         val file = File(context.cacheDir, "setup.json")
         val saved = SavedSetup(
-            HomeLayout(listOf("a/A"), listOf("b/B", HomeWidget(4, TileSize.WIDE, "d.e/.F").id, "c/C")), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
+            HomeLayout(listOf("a/A"), listOf("b/B", HomeWidget(4, TileSize.WIDE, "d.e/.F").id, "c/C"), HomeLook(ClockHeight.BOTTOM, color = ClockColor.BLUE, showsDate = false)), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
             SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Jogos"), mapOf(Category.PLAY to TileSize.TALL), order = listOf(HomeWidget(6, TileSize.WIDE, "d.e/.F").id, Category.PLAY.name), showsNames = false, startsTyping = true),
         )
         assertTrue(BackupStore(context).write("${Uri.fromFile(file)}", saved))
@@ -102,9 +105,10 @@ class StorageTest {
     }
 
     @Test fun layoutIsKeptEvenWhenEmpty() {
-        val layout = HomeLayout(dock = listOf("a/B", "c/D"), grid = emptyList())
+        val layout = HomeLayout(dock = listOf("a/B", "c/D"), grid = emptyList(), HomeLook(ClockHeight.MIDDLE, showsAppNames = false))
         HomeStore(context).save(layout)
         assertEquals(layout, HomeStore(context).load(emptyList()))
+        assertEquals(layout.look, HomeStore(context).loadLook())
         HomeStore(context).save(HomeLayout())
         assertEquals(HomeLayout(), HomeStore(context).load(emptyList()))
     }

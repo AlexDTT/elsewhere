@@ -21,6 +21,7 @@ import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Choice
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeLook
 import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.IDEA_LENGTH
@@ -57,6 +58,7 @@ sealed interface Screen {
     data object Settings : Screen
     /** Choosing a widget for the home screen, or for search. */
     data class Widgets(val forSearch: Boolean = false) : Screen
+    data class Clock(val fromSettings: Boolean = false) : Screen
     data object Leave : Screen
     /** A looser choice, for a time range or for [app]. */
     data class Confirm(val choice: Choice, val app: AppEntry? = null) : Screen
@@ -162,7 +164,7 @@ class LauncherViewModel(
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LauncherState(
         now = clock(), realNow = realTime(), rules = rulesSource.load(), ideas = pauseSource.loadIdeas(), opens = pauseSource.loadOpens(),
-        setup = setupSource.load(), groups = groupsSource.load(),
+        setup = setupSource.load(), groups = groupsSource.load(), layout = HomeLayout(look = layoutSource.loadLook()),
     ).run { copy(screen = home) })
     val state = mutableState.asStateFlow()
 
@@ -280,7 +282,7 @@ class LauncherViewModel(
     fun addWidget(kind: WidgetKind, size: TileSize) {
         val plan = HomeWidget(0, size, kind.provider)
         val forSearch = (state.value.screen as? Screen.Widgets)?.forSearch == true
-        if (!forSearch && changed { withInGrid(plan.id, it) } == null) return send(Event.Message(R.string.widget_full))
+        if (!forSearch && changed { withInGrid(plan.id, it) } == null) return send(Event.Message(noRoomFor(size)))
         fetch(plan, replaces = null, forSearch)
     }
 
@@ -323,7 +325,15 @@ class LauncherViewModel(
     fun resizeWidget(widget: HomeWidget, size: TileSize) {
         val resized = widget.copy(size = size)
         if (widget in state.value.groups.widgets) changeGroups { replaced(widget, resized) }
-        else changeLayout(R.string.widget_full) { replaced(widget.id, resized.id, it) }
+        else changeLayout(noRoomFor(size)) { replaced(widget.id, resized.id, it) }
+    }
+
+    private fun noRoomFor(size: TileSize) =
+        if (size == TileSize.TALL && state.value.layout.look.splitsGrid) R.string.clock_and_tall else R.string.widget_full
+
+    /** The clock's place and style, and whether apps show their names. */
+    fun changeLook(change: HomeLook.() -> HomeLook) {
+        changeLayout(R.string.clock_and_tall) { withLook(look.change(), it) }
     }
 
     fun moveWidget(widget: HomeWidget, before: String?) =
