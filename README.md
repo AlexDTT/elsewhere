@@ -48,7 +48,7 @@
   </tr>
   <tr>
     <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Hold an icon and drag it to where you want it. Your own photo sits behind them.</td>
-    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Move apps between groups. Give the groups other sizes and names, or hide the names.</td>
+    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Move apps between groups. Give the groups other places, sizes and names, or hide the names. Widgets can stand between them.</td>
   </tr>
   <tr>
     <td valign="top"><strong>Your setup in a file</strong><br>Save your rules, home screen, search groups and ideas, for example for a new phone. Restoring them later follows the same rules as any looser change.</td>
@@ -154,11 +154,12 @@ Your build is signed with your computer's debug key, unless you make your own ke
 | Close a group | Tap an empty spot, or go back |
 | Add or remove an app | Hold its icon |
 | Move an app | Hold its icon, then drag it. It can go into the dock too |
-| Add a widget | Hold an empty part of the home screen and tap **Add widget**. Only always available apps have them, so nothing skips the pause |
-| Change, move or remove a widget | Hold it. Drag it to move it |
+| Add a widget | Hold an empty part of the home screen and tap **Add widget**. For search, tap it below the groups. Only always available apps have them, so nothing skips the pause |
+| Change, move or remove a widget | Hold it. On the home screen, drag it to move it. In search, tap **Move earlier** or **Move later** |
 | Use an app's shortcuts, such as a new event | Hold its icon. Distracting apps have none, so nothing skips the pause |
 | Move an app to another search group | Hold its icon in search and tap **Move to group** |
 | Open the best match | Type part of its name and press Enter |
+| Move a search group | Hold its name and tap **Move earlier** or **Move later** |
 | Change the size of a search group | Hold its name and tap **Size** |
 | Rename a search group | Hold its name and tap **Rename**. Leave the name empty to get the original back |
 | Open search with the keyboard ready | Turn it on under **Search** in the settings |
