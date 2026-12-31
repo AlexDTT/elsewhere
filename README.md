@@ -47,7 +47,7 @@
     <td valign="top"><strong>Rules that survive an impulse</strong><br>Stricter rules apply at once. Looser ones ask "Are you sure?" and wait 10 seconds. At night they can't be made looser at all.</td>
   </tr>
   <tr>
-    <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Hold an icon and drag it to where you want it. Your own photo sits behind them.</td>
+    <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Drag anything to where you want it. A shadow shows where it will land. Choose the size, colour and font of the clock. Your own photo sits behind it all.</td>
     <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Move apps between groups. Give the groups other places, sizes and names, or hide the names. Widgets can stand between them.</td>
   </tr>
   <tr>
@@ -93,7 +93,7 @@ I'm sharing it because I'm surely not the only one. It should be free, private a
 | **Other permissions** | Three small ones. `REQUEST_DELETE_PACKAGES` lets it ask Android to uninstall an app. Android always asks you first. `EXPAND_STATUS_BAR` opens the notifications when you swipe down. It can't read them. `BIND_APPWIDGET` shows widgets. Android asks you first and warns that Elsewhere can access what a widget shows. Elsewhere only displays it. |
 | **Widgets** | Each one is run by its own app, as on any home screen. That app may use the internet, but Elsewhere still can't. |
 | **Your data** | It doesn't ask for contacts, location, notifications, usage history or Accessibility. |
-| **What it saves** | Your layout, rules, search groups, ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. All of it stays on your phone. |
+| **What it saves** | Your layout and clock style, rules, search groups, ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. All of it stays on your phone. |
 | **Backups** | Its data is left out of cloud backups and transfers to a new phone. You can save your setup to a file yourself, wherever you want it. |
 
 Like every home screen, it can see which apps you have installed, because it has to show them. You can check the permissions yourself in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml).
@@ -125,7 +125,7 @@ If an app, a game or gambling is causing real trouble in your life, please talk 
 
 You need Android 11 or newer.
 
-1. On your phone, download `elsewhere-0.15.0.apk` from the [latest release](https://github.com/AlexDTT/elsewhere/releases/latest).
+1. On your phone, download `elsewhere-0.19.0.apk` from the [latest release](https://github.com/AlexDTT/elsewhere/releases/latest).
 2. Open the file. Android may ask you to allow your browser to install apps. You can turn that off again afterwards.
 3. Open Elsewhere and follow the short setup. It asks which apps distract you, lets you label each one and ends by making Elsewhere your home app.
 
@@ -154,6 +154,9 @@ Your build is signed with your computer's debug key, unless you make your own ke
 | Close a group | Tap an empty spot, or go back |
 | Add or remove an app | Hold its icon |
 | Move an app | Hold its icon, then drag it. It can go into the dock too |
+| Move the clock | Hold it, then drag it to the top, middle or bottom, on either side or in the centre |
+| Change how the clock looks | Hold it and tap **Customise clock** |
+| Hide the app names | In the settings, under **Home screen** |
 | Add a widget | Hold an empty part of the home screen and tap **Add widget**. For search, tap it below the groups. Only always available apps have them, so nothing skips the pause |
 | Change, move or remove a widget | Hold it. On the home screen, drag it to move it. In search, tap **Move earlier** or **Move later** |
 | Use an app's shortcuts, such as a new event | Hold its icon. Distracting apps have none, so nothing skips the pause |
