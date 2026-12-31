@@ -11,6 +11,12 @@
     <string name="home_full">O ecrã principal está cheio. Remova uma app primeiro.</string>
     <string name="dock_full">A barra de apps está cheia. Remova uma app primeiro.</string>
     <string name="launcher_settings">Definições do Elsewhere</string>
+    <string name="add_widget">Adicionar widget</string>
+    <string name="widgets_summary">Só as apps sempre disponíveis podem ter widgets. Um widget abre logo a sua app, o que evitaria a pausa das outras.</string>
+    <string name="no_widgets">Nenhuma das suas apps sempre disponíveis tem um widget.</string>
+    <string name="widget_full">Não há espaço suficiente. Remova algo ou escolha um tamanho mais pequeno.</string>
+    <string name="widget_again">Toque para o adicionar de novo</string>
+    <string name="cannot_add_widget">Não é possível adicionar este widget</string>
     <string name="never_mind">Deixe estar</string>
     <string name="open">Abrir</string>
     <string name="wait_title">Pare um momento</string>
@@ -112,7 +118,7 @@
     <string name="setup_place">Colocar uma app</string>
     <string name="setup_place_text">Mantenha o ícone premido na pesquisa.</string>
     <string name="setup_change">Mudar as escolhas</string>
-    <string name="setup_change_text">Mantenha premido um espaço vazio no ecrã principal.</string>
+    <string name="setup_change_text">Mantenha premido um espaço vazio no ecrã principal e toque em Definições do Elsewhere.</string>
     <string name="ideas">Coisas que prefiro fazer</string>
     <string name="ideas_summary">Uma destas aparece enquanto espera por uma app que distrai.</string>
     <string name="idea_example">Por exemplo, 10 flexões</string>
@@ -150,7 +156,7 @@
     <string name="cannot_use_file">Este ficheiro não foi guardado pelo Elsewhere</string>
     <string name="setup_restore">Usar uma configuração guardada</string>
     <string name="about">Acerca</string>
-    <string name="about_summary">Gratuito e de código aberto. O Elsewhere não tem acesso à internet, por isso nada do que faz aqui sai do telemóvel.</string>
+    <string name="about_summary">Gratuito e de código aberto. O Elsewhere não tem acesso à internet, por isso nada do que faz aqui sai do telemóvel. Os widgets são geridos pelas suas próprias apps, que podem usar a internet.</string>
     <string name="version">Versão</string>
     <string name="source_code">Código-fonte</string>
     <string name="report_problem">Comunicar um problema</string>

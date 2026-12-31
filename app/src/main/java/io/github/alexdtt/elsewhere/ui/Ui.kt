@@ -75,6 +75,7 @@ import io.github.alexdtt.elsewhere.model.Background
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.Shortcut
+import io.github.alexdtt.elsewhere.model.TileSize
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -105,6 +106,14 @@ val Panel = Color(0xFF26282D)
 
 /** Keeps white text readable on a bright photo. */
 val TextShadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), blurRadius = 6f)
+
+val TileSize.title
+    @StringRes get() = when (this) {
+        TileSize.SMALL -> R.string.size_small
+        TileSize.WIDE -> R.string.size_wide
+        TileSize.TALL -> R.string.size_tall
+        TileSize.LARGE -> R.string.size_large
+    }
 
 @Composable
 fun CalmTheme(content: @Composable () -> Unit) {
@@ -208,10 +217,11 @@ fun AppItem(
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     var shortcuts by remember { mutableStateOf(emptyList<Shortcut>()) }
-    if (drag?.app != null) menuOpen = false
+    if (drag?.item != null) menuOpen = false
     var choosesGroup by remember { mutableStateOf(false) }
     val options = stringResource(R.string.options)
-    val moves = if (drag == null) emptyList() else moves(app, layout, actions)
+    val inDock = app.id in layout.dock
+    val moves = if (drag == null) emptyList() else moves(app.id, if (inDock) layout.dock else layout.grid) { actions.move(app, inDock, it) }
     Box(
         modifier
             .onGloballyPositioned { bounds = it.boundsInWindow().toAndroidRectF().run { Rect().also(::roundOut) } }
@@ -225,12 +235,12 @@ fun AppItem(
                 onClick = { actions.open(app, bounds) },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    drag?.hold(app)
+                    drag?.hold(HomeItem.App(app))
                     focus.clearFocus() // Or the keyboard would come back with the home screen.
                     choosesGroup = false
                     scope.launch {
                         shortcuts = actions.shortcuts(app) // Before the menu opens, so nothing moves under the finger.
-                        if (drag?.app == null) menuOpen = true
+                        if (drag?.item == null) menuOpen = true
                     }
                 },
             ),
@@ -282,13 +292,11 @@ fun MenuChoice(text: String, isCurrent: Boolean, onClick: () -> Unit) = Dropdown
 
 /** Moving an icon without dragging it, for people who use a screen reader or a switch. */
 @Composable
-private fun moves(app: AppEntry, layout: HomeLayout, actions: AppActions): List<CustomAccessibilityAction> {
-    val inDock = app.id in layout.dock
-    val icons = if (inDock) layout.dock else layout.grid
-    val place = icons.indexOf(app.id)
-    val earlier = CustomAccessibilityAction(stringResource(R.string.move_earlier)) { actions.move(app, inDock, icons[place - 1]); true }
-    val later = CustomAccessibilityAction(stringResource(R.string.move_later)) { actions.move(app, inDock, icons.getOrNull(place + 2)); true }
-    return listOfNotNull(earlier.takeIf { place > 0 }, later.takeIf { place in 0 until icons.lastIndex })
+fun moves(id: String, items: List<String>, move: (before: String?) -> Unit): List<CustomAccessibilityAction> {
+    val place = items.indexOf(id)
+    val earlier = CustomAccessibilityAction(stringResource(R.string.move_earlier)) { move(items[place - 1]); true }
+    val later = CustomAccessibilityAction(stringResource(R.string.move_later)) { move(items.getOrNull(place + 2)); true }
+    return listOfNotNull(earlier.takeIf { place > 0 }, later.takeIf { place in 0 until items.lastIndex })
 }
 
 @Composable

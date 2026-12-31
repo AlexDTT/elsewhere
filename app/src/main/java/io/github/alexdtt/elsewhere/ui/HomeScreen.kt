@@ -19,11 +19,16 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,10 +50,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import io.github.alexdtt.elsewhere.R
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import java.util.Date
 
 @Composable
@@ -63,30 +70,42 @@ fun HomeScreen(
     onClock: () -> Unit,
     onNotifications: () -> Unit = {},
     onDrag: Drag = {},
+    widgets: HomeWidgets = HomeWidgets(),
 ) {
     val byId = remember(apps) { apps.associateBy { it.id } }
     val drag = rememberHomeDrag()
-    val moving = drag.app
-    // While an icon is in hand, the others already show how it would look. Without room, nothing moves.
-    val shown = moving?.let { app -> drag.spot?.let { layout.moved(app.id, it.inDock, it.before, byId.keys) } } ?: layout
-    val grid = shown.grid.mapNotNull(byId::get)
+    val moving = drag.item
+    val present = byId.keys + widgets.shown.keys
+    // While something is in hand, the others already show how it would look. Without room, nothing moves.
+    val shown = moving?.let { item -> drag.spot?.let { layout.moved(item.id, it.inDock, it.before, present) } } ?: layout
+    val grid = HomeLayout.fitting(shown.grid.filter { it in present })
+    val starts = HomeLayout.arrange(grid).orEmpty()
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
     val dock = shown.dock.mapNotNull(byId::get)
     Box(
-        Modifier.fillMaxSize().dragsIcons(
+        Modifier.fillMaxSize().dragsItems(
             drag,
-            spotAt = { app, at -> drag.spotAt(at, layout.grid.filter { it != app.id && it in byId }, layout.dock.filter { it != app.id && it in byId }) },
-            onDrop = { app, spot -> actions.move(app, spot.inDock, spot.before) },
+            spotAt = { item, at -> drag.spotAt(item, at, layout.grid.filter { it != item.id && it in present }, layout.dock.filter { it != item.id && it in byId }) },
+            onDrop = { item, spot ->
+                when (item) {
+                    is HomeItem.App -> actions.move(item.app, spot.inDock, spot.before)
+                    is HomeItem.Widget -> widgets.move(item.widget, spot.before)
+                }
+            },
         ),
     ) {
         Column(
             Modifier.fillMaxSize().swipeUpOrDown(onDrag, onSearch, onNotifications)
-                .pointerInput(onSettings) { detectTapGestures(onLongPress = { onSettings() }) }.safeDrawingPadding(),
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { menuAt = it }) }.safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Clock(now, onClock, Modifier.padding(top = 16.dp, bottom = 20.dp))
-            IconGrid(Modifier.padding(horizontal = 16.dp).onGloballyPositioned { drag.grid = it.boundsInRoot() }, { drag.rowHeight = it }) {
-                grid.forEach { app ->
-                    key(app.id) { LabelledApp(app, layout, actions, Modifier.inPlace(app, drag).fillMaxWidth(), drag) }
+            HomeGrid(grid, starts, Modifier.zIndex(if (moving is HomeItem.Widget) 1f else 0f).padding(horizontal = 16.dp).onGloballyPositioned { drag.grid = it.boundsInRoot() }, { drag.rowHeight = it }) {
+                grid.forEach { id ->
+                    val widget = HomeWidget.parse(id)
+                    // A widget keeps its number when its size changes, so it doesn't have to be drawn again.
+                    if (widget != null) key(widget.number) { WidgetTile(widget, layout, widgets, background, drag, Modifier.inPlaceOrHand(id, drag)) }
+                    else byId[id]?.let { key(id) { LabelledApp(it, layout, actions, Modifier.inPlace(id, drag).fillMaxWidth(), drag) } }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -94,34 +113,64 @@ fun HomeScreen(
             Dock(dock, layout, actions, background, drag)
             Spacer(Modifier.height(8.dp))
         }
-        if (moving != null) Box(
+        if (moving is HomeItem.App) Box(
             Modifier.offset { (drag.position.value - Offset(30.dp.toPx(), 30.dp.toPx())).round() }
                 .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f },
-        ) { AppIcon(moving, 60.dp) }
-    }
-}
-
-/** Remembers where the icon belongs and slides there. Its place stays empty while it is in hand. */
-private fun Modifier.inPlace(app: AppEntry, drag: HomeDrag) = this
-    .onGloballyPositioned { drag.places[app.id] = it.boundsInRoot() }
-    .slidesToPlace()
-    .graphicsLayer { alpha = if (drag.app?.id == app.id) 0f else 1f }
-
-/** Rows of icons. One layout for all of them, so an icon that changes rows can slide there. */
-@Composable
-private fun IconGrid(modifier: Modifier, onRowHeight: (Int) -> Unit, icons: @Composable () -> Unit) =
-    Layout(icons, modifier.fillMaxWidth()) { measurables, limits ->
-        val width = limits.maxWidth / HomeLayout.COLUMNS
-        val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
-        val rowHeight = if (placeables.isEmpty()) 0 else placeables.maxOf { it.height } + 4.dp.roundToPx()
-        onRowHeight(rowHeight)
-        val rows = (placeables.size + HomeLayout.COLUMNS - 1) / HomeLayout.COLUMNS
-        layout(limits.maxWidth, rows * rowHeight) {
-            placeables.forEachIndexed { index, icon ->
-                icon.placeRelative(index % HomeLayout.COLUMNS * width, index / HomeLayout.COLUMNS * rowHeight)
+        ) { AppIcon(moving.app, 60.dp) }
+        menuAt?.let { at ->
+            Box(Modifier.offset { at.round() }) {
+                DropdownMenu(true, onDismissRequest = { menuAt = null }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.add_widget)) }, onClick = { menuAt = null; widgets.add() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.launcher_settings)) }, onClick = { menuAt = null; onSettings() })
+                }
             }
         }
     }
+}
+
+/** Remembers where an icon belongs and slides there. Its place stays empty while it is in hand. */
+private fun Modifier.inPlace(id: String, drag: HomeDrag) = this
+    .onGloballyPositioned { drag.places[id] = it.boundsInRoot() }
+    .slidesToPlace()
+    .graphicsLayer { alpha = if (drag.item?.id == id) 0f else 1f }
+
+/** The same for a widget, but it follows the finger itself, because only its app can draw it. */
+private fun Modifier.inPlaceOrHand(id: String, drag: HomeDrag) = this
+    .zIndex(if (drag.item?.id == id) 1f else 0f)
+    .onGloballyPositioned { drag.places[id] = it.boundsInRoot() }
+    .slidesToPlace(isCarried = { drag.item?.id == id })
+    .graphicsLayer {
+        val place = drag.places[id]
+        if (drag.item?.id != id || place == null) return@graphicsLayer
+        val way = drag.position.value - place.center
+        translationX = way.x
+        translationY = way.y
+        scaleX = 1.04f
+        scaleY = 1.04f
+    }
+
+/** Rows of icons with widgets among them. One layout for everything, so whatever changes rows can slide there. */
+@Composable
+private fun HomeGrid(ids: List<String>, starts: List<Int>, modifier: Modifier, onRowHeight: (Int) -> Unit, items: @Composable () -> Unit) {
+    val sizes = remember(ids) { ids.map { id -> HomeWidget.parse(id)?.let { it.columns to it.rows } } }
+    Layout(items, modifier.fillMaxWidth()) { measurables, limits ->
+        val width = limits.maxWidth / HomeLayout.COLUMNS
+        val icons = measurables.mapIndexed { index, item -> if (sizes[index] == null) item.measure(Constraints.fixedWidth(width)) else null }
+        // An icon with its name below, also when there is none to measure.
+        val iconHeight = icons.maxOfOrNull { it?.height ?: 0 }?.takeIf { it > 0 } ?: (77.dp.roundToPx() + 16.sp.roundToPx())
+        val rowHeight = iconHeight + 4.dp.roundToPx()
+        onRowHeight(rowHeight)
+        val placeables = measurables.mapIndexed { index, item ->
+            icons[index] ?: sizes[index]!!.let { (columns, rows) -> item.measure(Constraints.fixed(columns * width, rows * rowHeight)) }
+        }
+        val rows = sizes.indices.maxOfOrNull { starts[it] / HomeLayout.COLUMNS + (sizes[it]?.second ?: 1) } ?: 0
+        layout(limits.maxWidth, rows * rowHeight) {
+            placeables.forEachIndexed { index, item ->
+                item.placeRelative(starts[index] % HomeLayout.COLUMNS * width, starts[index] / HomeLayout.COLUMNS * rowHeight)
+            }
+        }
+    }
+}
 
 /** Looks small, but the area that reacts to touch is a comfortable 48 dp high. */
 @Composable
@@ -145,7 +194,7 @@ private fun SearchPill(background: Background?, onSearch: () -> Unit) {
 /** Without apps it only shows while an icon is in hand, as a place to drop it. */
 @Composable
 private fun Dock(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions, background: Background?, drag: HomeDrag) {
-    if (apps.isEmpty() && drag.app == null) return SideEffect { drag.dock = Rect.Zero }
+    if (apps.isEmpty() && drag.item !is HomeItem.App) return SideEffect { drag.dock = Rect.Zero }
     Row(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth().onGloballyPositioned { drag.dock = it.boundsInRoot() }
             .frosted(background, RoundedCornerShape(34.dp)).padding(vertical = 16.dp, horizontal = 4.dp).heightIn(min = 60.dp),
@@ -153,7 +202,7 @@ private fun Dock(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions, 
     ) {
         apps.forEach { app ->
             key(app.id) {
-                AppItem(app, layout, actions, Modifier.inPlace(app, drag).clip(RoundedCornerShape(percent = 20)), drag) {
+                AppItem(app, layout, actions, Modifier.inPlace(app.id, drag).clip(RoundedCornerShape(percent = 20)), drag) {
                     AppIcon(app, 60.dp, description = app.spoken)
                 }
             }

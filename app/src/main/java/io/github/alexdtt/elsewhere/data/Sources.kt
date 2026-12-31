@@ -1,9 +1,11 @@
 package io.github.alexdtt.elsewhere.data
 
 import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
@@ -11,6 +13,7 @@ import io.github.alexdtt.elsewhere.model.SavedSetup
 import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.Shortcut
+import io.github.alexdtt.elsewhere.model.WidgetKind
 
 // What the ViewModel needs from the phone. Tests replace these with simple fakes.
 
@@ -50,6 +53,28 @@ interface SetupSource {
     /** Null once the setup is finished. */
     fun load(): Setup?
     fun save(setup: Setup?)
+}
+
+/** Widgets that apps offer, and the ones this launcher shows. */
+interface WidgetSource {
+    fun load(): List<WidgetKind>
+    fun preview(kind: WidgetKind): ImageBitmap?
+
+    /** Gets a number for a new widget. It stays empty until [bind]. */
+    fun allocate(): Int
+
+    /** Returns false while Android still has to ask the user. */
+    fun bind(widget: HomeWidget): Boolean
+
+    /** Whether Android fills it. After restoring a file on another phone, it doesn't yet. */
+    fun isReady(widget: HomeWidget): Boolean
+
+    /** Whether its app first asks what to show. */
+    fun needsSetup(widget: HomeWidget): Boolean
+
+    /** Every number in use. */
+    fun numbers(): List<Int>
+    fun delete(number: Int)
 }
 
 /** Files are given as the addresses Android uses for them. */

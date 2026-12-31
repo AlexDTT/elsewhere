@@ -1,5 +1,7 @@
 package io.github.alexdtt.elsewhere.ui
 
+import android.content.Context
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,6 +34,8 @@ fun LauncherScreen(
     isHomeApp: () -> Boolean,
     onSaveSetup: () -> Unit,
     onRestoreSetup: () -> Unit,
+    /** Creates what Android shows for the widget with a number. */
+    widgetView: (Context, Int) -> View,
 ) = CalmTheme {
     // Kept while a question is on screen, so answering it returns to the same place in the list.
     val settingsList = remember(state.screen == Screen.Home) { LazyListState() }
@@ -86,6 +90,16 @@ fun LauncherScreen(
                             onClock = viewModel::openClock,
                             onNotifications = viewModel::openNotifications,
                             onDrag = onDrag,
+                            widgets = HomeWidgets(
+                                shown = state.widgets,
+                                ready = state.readyWidgets,
+                                view = widgetView,
+                                add = { viewModel.show(Screen.Widgets) },
+                                addAgain = viewModel::addWidgetAgain,
+                                resize = viewModel::resizeWidget,
+                                remove = viewModel::removeWidget,
+                                move = viewModel::moveWidget,
+                            ),
                         )
                     },
                     search = { onDrag ->
@@ -140,6 +154,7 @@ fun LauncherScreen(
                     onPage = viewModel::openPage,
                     list = settingsList,
                 )
+                Screen.Widgets -> WidgetsScreen(state.installed.all, state.allowedKinds, viewModel::widgetPreview, viewModel::addWidget)
                 is Screen.Confirm -> ConfirmScreen(
                     screen.choice, screen.app, state.rules, state.minute,
                     onKeep = { viewModel.show(Screen.Settings) },

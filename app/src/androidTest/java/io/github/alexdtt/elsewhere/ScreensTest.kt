@@ -1,6 +1,7 @@
 package io.github.alexdtt.elsewhere
 
 import android.text.format.DateFormat
+import android.widget.Button
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,16 +49,20 @@ import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Choice
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.Rules
 import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Shortcut
+import io.github.alexdtt.elsewhere.model.TileSize
+import io.github.alexdtt.elsewhere.model.WidgetKind
 import io.github.alexdtt.elsewhere.ui.AppActions
 import io.github.alexdtt.elsewhere.ui.CalmTheme
 import io.github.alexdtt.elsewhere.ui.ConfirmScreen
 import io.github.alexdtt.elsewhere.ui.HomeScreen
+import io.github.alexdtt.elsewhere.ui.HomeWidgets
 import io.github.alexdtt.elsewhere.ui.HomeWithSearch
 import io.github.alexdtt.elsewhere.ui.LeaveScreen
 import io.github.alexdtt.elsewhere.ui.RestoreScreen
@@ -66,6 +71,7 @@ import io.github.alexdtt.elsewhere.ui.SettingsScreen
 import io.github.alexdtt.elsewhere.ui.SetupActions
 import io.github.alexdtt.elsewhere.ui.SetupScreen
 import io.github.alexdtt.elsewhere.ui.WaitScreen
+import io.github.alexdtt.elsewhere.ui.WidgetsScreen
 import io.github.alexdtt.elsewhere.ui.rememberReveal
 import java.util.Date
 import org.junit.Assert.assertEquals
@@ -96,12 +102,13 @@ class ScreensTest {
         move = { app, inDock, before -> events += "move ${app.label} ${if (inDock) "dock" else "grid"} ${before?.substringBefore("/")}" },
     )
 
-    private fun showHome(layout: HomeLayout) = rule.setContent {
+    private fun showHome(layout: HomeLayout, widgets: HomeWidgets = HomeWidgets()) = rule.setContent {
         CalmTheme {
             HomeScreen(
                 apps + notes, layout, actions, now = 0, background = null,
                 onSearch = { events += "search" }, onSettings = { events += "settings" },
                 onClock = { events += "clock" }, onNotifications = { events += "notifications" },
+                widgets = widgets,
             )
         }
     }
@@ -326,11 +333,86 @@ class ScreensTest {
     }
 
     @Test fun homeGestures() {
-        showHome(HomeLayout())
+        showHome(HomeLayout(), widgets())
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.7f) }
         rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
         rule.onRoot().performTouchInput { longClick(center) }
-        assertEquals(listOf("notifications", "search", "settings"), events)
+        rule.onNodeWithText("Launcher settings").performClick()
+        rule.onRoot().performTouchInput { longClick(center) }
+        rule.onNodeWithText("Add widget").performClick()
+        assertEquals(listOf("notifications", "search", "settings", "add widget"), events)
+    }
+
+    private val agenda = HomeWidget(5, TileSize.WIDE, "test.mail/Agenda")
+
+    /** A widget with a button that fills it, as an app would draw it. */
+    private fun widgets(ready: Boolean = true) = HomeWidgets(
+        shown = mapOf(agenda.id to "Agenda"), ready = if (ready) setOf(agenda.number) else emptySet(),
+        view = { context, number -> Button(context).apply { text = "Today"; setOnClickListener { events += "tap $number" } } },
+        add = { events += "add widget" }, addAgain = { events += "again ${it.number}" },
+        resize = { widget, size -> events += "size ${widget.number} $size" }, remove = { events += "remove ${it.number}" },
+        move = { widget, before -> events += "move ${widget.number} ${before?.substringBefore("/")}" },
+    )
+
+    @Test fun aWidgetTakesItsSquaresAndItsAppAnswersTaps() {
+        showHome(HomeLayout(grid = listOf(mail.id, notes.id, agenda.id)), widgets())
+        val widget = rule.onNodeWithContentDescription("Agenda").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val icon = rule.onNodeWithText("Mail").fetchSemanticsNode().boundsInRoot
+        assertTrue(widget.width > icon.width * 3.5f)
+        assertTrue(widget.height > icon.height * 1.8f)
+        assertTrue(widget.top >= icon.bottom)
+        rule.onNodeWithContentDescription("Agenda").performTouchInput { click() }
+        rule.waitUntil { events.isNotEmpty() } // Android passes a tap on a moment later.
+        assertEquals(listOf("tap 5"), events)
+    }
+
+    @Test fun holdingAWidgetOpensItsMenuWithoutTappingIt() {
+        showHome(HomeLayout(grid = listOf(agenda.id)), widgets())
+        rule.onNodeWithContentDescription("Agenda").performTouchInput { longClick() }
+        rule.onNodeWithText("Size").performClick()
+        rule.onNodeWithText("Large (2×2)").assertDoesNotExist()
+        rule.onNodeWithText("Tall (1×2)").performClick()
+        rule.onNodeWithContentDescription("Agenda").performTouchInput { longClick() }
+        rule.onNodeWithText("Remove from home screen").performClick()
+        assertEquals(listOf("size 5 TALL", "remove 5"), events)
+    }
+
+    @Test fun aWidgetCanBeCarriedToTheTop() {
+        showHome(HomeLayout(grid = listOf(mail.id, notes.id, agenda.id)), widgets())
+        val top = rule.onNodeWithText("Mail").fetchSemanticsNode().boundsInRoot.top
+        val widget = rule.onNodeWithContentDescription("Agenda")
+        val from = widget.fetchSemanticsNode().boundsInRoot
+        carry(widget, Offset(from.center.x, top + from.height / 2))
+        assertEquals(listOf("move 5 test.mail"), events)
+    }
+
+    @Test fun swipingUpOnAWidgetOpensSearch() {
+        showHome(HomeLayout(grid = listOf(agenda.id)), widgets())
+        rule.onNodeWithContentDescription("Agenda").performTouchInput { swipeUp(startY = centerY, endY = centerY - 500f) }
+        assertEquals(listOf("search"), events)
+    }
+
+    @Test fun aWidgetFromAnotherPhoneCanBeAddedAgain() {
+        showHome(HomeLayout(grid = listOf(agenda.id)), widgets(ready = false))
+        rule.onNodeWithText("Tap to add it again").performClick()
+        assertEquals(listOf("again 5"), events)
+    }
+
+    @Test fun aHiddenWidgetIsNotShown() {
+        showHome(HomeLayout(grid = listOf(agenda.id, mail.id)), HomeWidgets())
+        rule.onNodeWithContentDescription("Agenda").assertDoesNotExist()
+        rule.onNodeWithText("Mail").assertIsDisplayed()
+    }
+
+    @Test fun aWidgetIsChosenWithItsSize() {
+        val kind = WidgetKind("test.mail/Agenda", "Agenda", TileSize.WIDE)
+        rule.setContent { CalmTheme { WidgetsScreen(apps, listOf(kind), { null }) { chosen, size -> events += "${chosen.label} $size" } } }
+        rule.onNodeWithText("Mail").assertIsDisplayed()
+        rule.onNodeWithText("Maps").assertDoesNotExist()
+        rule.onNodeWithText("Agenda").performClick()
+        rule.onNodeWithText("Suggested", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Small (1×1)").performClick()
+        assertEquals(listOf("Agenda SMALL"), events)
     }
 
     @Test fun swipingUpFromTheDockOpensSearchAndNotTheApp() {

@@ -19,6 +19,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -38,12 +39,15 @@ import io.github.alexdtt.elsewhere.data.PauseStore
 import io.github.alexdtt.elsewhere.data.RealClock
 import io.github.alexdtt.elsewhere.data.RulesStore
 import io.github.alexdtt.elsewhere.data.SetupStore
+import io.github.alexdtt.elsewhere.data.WidgetRepository
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.ui.LauncherScreen
 import kotlinx.coroutines.launch
 
 /** Connects the ViewModel to Android: opening apps, the photo picker and system settings. */
 class MainActivity : ComponentActivity() {
     private val repository by lazy { AppRepository(applicationContext) }
+    private val widgets by lazy { WidgetRepository(applicationContext) }
     private val realClock by lazy { RealClock(applicationContext) }
     private val viewModel by viewModels<LauncherViewModel> {
         viewModelFactory {
@@ -51,7 +55,7 @@ class MainActivity : ComponentActivity() {
                 LauncherViewModel(
                     repository, HomeStore(applicationContext), RulesStore(applicationContext), BackgroundStore(applicationContext),
                     PauseStore(applicationContext), SetupStore(applicationContext), BackupStore(applicationContext),
-                    GroupsStore(applicationContext),
+                    GroupsStore(applicationContext), widgets,
                     realTime = realClock::now,
                 )
             }
@@ -64,6 +68,8 @@ class MainActivity : ComponentActivity() {
     /** Android's own file screens, for the one file that is picked. */
     private val savePicker = registerForActivityResult(CreateDocument("application/json")) { uri -> uri?.let { viewModel.saveSetup("$it") } }
     private val filePicker = registerForActivityResult(OpenDocument()) { uri -> uri?.let { viewModel.readSetup("$it") } }
+
+    private val widgetQuestion = registerForActivityResult(StartActivityForResult()) { viewModel.widgetAllowed(it.resultCode == RESULT_OK) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,6 +91,7 @@ class MainActivity : ComponentActivity() {
                 isHomeApp = ::isHomeApp,
                 onSaveSetup = { savePicker.launch("elsewhere-setup.json") },
                 onRestoreSetup = { filePicker.launch(arrayOf("*/*")) },
+                widgetView = widgets::view,
             )
         }
     }
@@ -100,9 +107,23 @@ class MainActivity : ComponentActivity() {
         viewModel.showHome()
     }
 
+    override fun onStart() {
+        super.onStart()
+        widgets.listen(true)
+    }
+
+    /** Android's widget system only answers here. */
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == WIDGET_SETUP) viewModel.widgetSetUp(resultCode == RESULT_OK)
+    }
+
     /** Coming back always shows the home screen, not an old search or a wait that ran out unseen. */
     override fun onStop() {
         viewModel.showHome()
+        widgets.listen(false)
         super.onStop()
     }
 
@@ -115,7 +136,20 @@ class MainActivity : ComponentActivity() {
         Event.ChooseHome -> if (isHomeApp()) Unit else openHomeSettings()
         is Event.Info -> check(repository.openInfo(event.app))
         is Event.Uninstall -> check(repository.uninstall(event.app))
+        is Event.AskForWidget -> askForWidget(event.widget)
+        is Event.SetUpWidget -> if (widgets.openSetup(this, event.widget, WIDGET_SETUP)) Unit else widgetFailed()
         Event.Notifications -> repository.openNotifications()
+    }
+
+    private fun askForWidget(widget: HomeWidget) = try {
+        widgetQuestion.launch(widgets.question(widget))
+    } catch (_: ActivityNotFoundException) {
+        widgetFailed()
+    }
+
+    private fun widgetFailed() {
+        viewModel.widgetSetUp(false)
+        toast(R.string.cannot_add_widget)
     }
 
     private fun openPage(address: String) = try {
@@ -149,4 +183,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toast(@StringRes message: Int) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        const val WIDGET_SETUP = 71
+    }
 }

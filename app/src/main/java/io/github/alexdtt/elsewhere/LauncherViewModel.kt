@@ -13,6 +13,7 @@ import io.github.alexdtt.elsewhere.data.LayoutSource
 import io.github.alexdtt.elsewhere.data.PauseSource
 import io.github.alexdtt.elsewhere.data.RulesSource
 import io.github.alexdtt.elsewhere.data.SetupSource
+import io.github.alexdtt.elsewhere.data.WidgetSource
 import io.github.alexdtt.elsewhere.model.Access
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
@@ -20,6 +21,7 @@ import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Choice
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.IDEA_LENGTH
 import io.github.alexdtt.elsewhere.model.InstalledApps
@@ -30,6 +32,7 @@ import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.Shortcut
 import io.github.alexdtt.elsewhere.model.TileSize
+import io.github.alexdtt.elsewhere.model.WidgetKind
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -52,6 +55,8 @@ sealed interface Screen {
     data object Setup : Screen
     data object Search : Screen
     data object Settings : Screen
+    /** Choosing a widget for the home screen. */
+    data object Widgets : Screen
     data object Leave : Screen
     /** A looser choice, for a time range or for [app]. */
     data class Confirm(val choice: Choice, val app: AppEntry? = null) : Screen
@@ -67,6 +72,9 @@ sealed interface Event {
     data class Info(val app: AppEntry) : Event
     data class Uninstall(val app: AppEntry) : Event
     data object Notifications : Event
+    /** Android asks whether the launcher may show it. */
+    data class AskForWidget(val widget: HomeWidget) : Event
+    data class SetUpWidget(val widget: HomeWidget) : Event
     data class Wallpaper(val picture: Uri) : Event
     data class Page(val address: String) : Event
     data object ChooseHome : Event
@@ -87,6 +95,9 @@ data class LauncherState(
     val ideas: List<String> = emptyList(),
     val opens: OpensToday = OpensToday(),
     val groups: SearchGroups = SearchGroups(),
+    val widgetKinds: List<WidgetKind> = emptyList(),
+    /** Numbers of the widgets that Android fills. The others have to be added again. */
+    val readyWidgets: Set<Int> = emptySet(),
     /** Null once the setup is finished. */
     val setup: Setup? = null,
 ) {
@@ -95,6 +106,19 @@ data class LauncherState(
 
     /** Apps that may show on the home screen right now. */
     val placeable get() = available.filter(::canPlace)
+
+    /**
+     * Widgets come only from apps that are always available. A tap on one opens its app at once, so any other app
+     * would have a way around its pause.
+     */
+    val allowedKinds get() = installed.all.filter { it.profile == null && group(it) == Group.NORMAL }
+        .mapTo(HashSet()) { it.packageName }.let { allowed -> widgetKinds.filter { it.packageName in allowed } }
+
+    /** The widgets that show right now, by their ID, with their names. */
+    val widgets: Map<String, String> get() {
+        val names = allowedKinds.associate { it.provider to it.label }
+        return layout.widgets.mapNotNull { widget -> names[widget.provider]?.let { widget.id to it } }.toMap()
+    }
 
     /** Apps whose group can be changed. An app and its copy at work share one rule, so the copy isn't listed again. */
     val adjustable get() = installed.all.filter { !it.isProtected }.let { apps ->
@@ -125,6 +149,7 @@ class LauncherViewModel(
     private val setupSource: SetupSource,
     private val backupSource: BackupSource,
     private val groupsSource: GroupsSource,
+    private val widgetSource: WidgetSource,
     private val realTime: () -> Long,
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -140,6 +165,9 @@ class LauncherViewModel(
 
     private var loading: Job? = null
     private var ideasShown = 0
+
+    /** A widget on its way to the home screen, and the ID of the one it takes the place of. */
+    private var coming: Pair<HomeWidget, String?>? = null
     private val stopObserving = appSource.observe(::loadApps)
 
     init {
@@ -243,6 +271,55 @@ class LauncherViewModel(
     fun move(app: AppEntry, toDock: Boolean, before: String?) =
         changeLayout(if (toDock) R.string.dock_full else R.string.home_full) { moved(app.id, toDock, before, it) }
 
+    /** Without room it says so before Android asks anything. */
+    fun addWidget(kind: WidgetKind, size: TileSize) {
+        val plan = HomeWidget(0, size, kind.provider)
+        if (changed { withInGrid(plan.id, it) } == null) return send(Event.Message(R.string.widget_full))
+        fetch(plan, replaces = null)
+    }
+
+    /** After restoring a file on another phone, Android has to be asked again. */
+    fun addWidgetAgain(widget: HomeWidget) = fetch(widget, replaces = widget.id)
+
+    private fun fetch(plan: HomeWidget, replaces: String?) {
+        dropComing()
+        // A restored file can hold numbers of another phone, so those are skipped.
+        val taken = state.value.layout.widgets.map { it.number }
+        val widget = plan.copy(number = generateSequence(widgetSource::allocate).first { it !in taken })
+        coming = widget to replaces
+        if (widgetSource.bind(widget)) widgetAllowed(true) else send(Event.AskForWidget(widget))
+    }
+
+    fun widgetAllowed(allowed: Boolean) {
+        val (widget) = coming ?: return
+        if (!allowed || !widgetSource.isReady(widget)) return dropComing()
+        if (widgetSource.needsSetup(widget)) send(Event.SetUpWidget(widget)) else widgetSetUp(true)
+    }
+
+    fun widgetSetUp(done: Boolean) {
+        val (widget, old) = coming ?: return
+        if (!done) return dropComing()
+        coming = null
+        mutableState.update { it.copy(readyWidgets = it.readyWidgets + widget.number) }
+        val placed = changeLayout(R.string.widget_full) { if (old == null) withInGrid(widget.id, it) else replaced(old, widget.id, it) }
+        if (placed) showHome() else widgetSource.delete(widget.number)
+    }
+
+    private fun dropComing() {
+        coming?.let { (widget) -> widgetSource.delete(widget.number) }
+        coming = null
+    }
+
+    fun resizeWidget(widget: HomeWidget, size: TileSize) =
+        changeLayout(R.string.widget_full) { replaced(widget.id, widget.copy(size = size).id, it) }
+
+    fun moveWidget(widget: HomeWidget, before: String?) =
+        changeLayout(R.string.home_full) { moved(widget.id, toDock = false, before, it) }
+
+    fun removeWidget(widget: HomeWidget) = changeLayout(R.string.home_full) { without(widget.id) }
+
+    suspend fun widgetPreview(kind: WidgetKind) = withContext(io) { widgetSource.preview(kind) }
+
     fun setNight(hours: Hours) = choose { chooseNight(hours, it) }
 
     fun setWindow(hours: Hours) = choose { chooseWindow(hours, it) }
@@ -331,9 +408,10 @@ class LauncherViewModel(
     private fun replaceWith(saved: SavedSetup) {
         changeRules(saved.rules)
         changeGroups { saved.groups }
-        mutableState.update { it.copy(layout = saved.layout, ideas = saved.ideas) }
-        layoutSource.save(saved.layout)
+        mutableState.update { it.copy(ideas = saved.ideas) }
+        setLayout(saved.layout)
         pauseSource.saveIdeas(saved.ideas)
+        loadApps() // Finds out which of the widgets Android still fills.
     }
 
     /** Pages open in a browser, and those are hidden at night. */
@@ -366,7 +444,12 @@ class LauncherViewModel(
         loading?.cancel()
         loading = viewModelScope.launch {
             val installed = withContext(io) { appSource.load() }
-            mutableState.update { it.copy(installed = installed, layout = layoutSource.load(installed.all)) }
+            val kinds = withContext(io) { widgetSource.load() }
+            val layout = layoutSource.load(installed.all)
+            val ready = layout.widgets.filter(widgetSource::isReady).mapTo(HashSet()) { it.number }
+            mutableState.update { it.copy(installed = installed, layout = layout, widgetKinds = kinds, readyWidgets = ready) }
+            // Left behind if the launcher was closed while a widget was being added.
+            (widgetSource.numbers() - layout.widgets.map { it.number }.toSet() - setOfNotNull(coming?.first?.number)).forEach(widgetSource::delete)
         }
     }
 
@@ -394,12 +477,27 @@ class LauncherViewModel(
         rulesSource.save(rules)
     }
 
-    private fun changeLayout(@StringRes fullMessage: Int, change: HomeLayout.(installed: Set<String>) -> HomeLayout?) {
+    /** Returns false when there was no room. */
+    private fun changeLayout(@StringRes fullMessage: Int, change: HomeLayout.(installed: Set<String>) -> HomeLayout?): Boolean {
+        val layout = changed(change)
+        if (layout == null) send(Event.Message(fullMessage)) else setLayout(layout)
+        return layout != null
+    }
+
+    /** A widget hidden by its app's rule keeps its place, unless something else needs it. */
+    private fun changed(change: HomeLayout.(installed: Set<String>) -> HomeLayout?): HomeLayout? {
         val current = state.value
-        val placeable = current.installed.all.filter(current::canPlace).mapTo(HashSet()) { it.id }
-        val layout = current.layout.change(placeable) ?: return send(Event.Message(fullMessage))
+        val apps = current.installed.all.filter(current::canPlace).mapTo(HashSet()) { it.id }
+        val providers = current.widgetKinds.mapTo(HashSet()) { it.provider }
+        val all = current.layout.widgets.filter { it.provider in providers }.map { it.id }
+        return current.layout.change(apps + all) ?: current.layout.change(apps + current.widgets.keys)
+    }
+
+    private fun setLayout(layout: HomeLayout) {
+        val gone = state.value.layout.widgets.map { it.number } - layout.widgets.map { it.number }.toSet()
         mutableState.update { it.copy(layout = layout) }
         layoutSource.save(layout)
+        gone.forEach(widgetSource::delete)
     }
 
     private fun send(event: Event) {

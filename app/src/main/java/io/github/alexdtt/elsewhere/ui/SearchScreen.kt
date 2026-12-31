@@ -103,14 +103,6 @@ private val Category.title
         Category.OTHER -> R.string.category_other
     }
 
-private val TileSize.title
-    @StringRes get() = when (this) {
-        TileSize.SMALL -> R.string.size_small
-        TileSize.WIDE -> R.string.size_wide
-        TileSize.TALL -> R.string.size_tall
-        TileSize.LARGE -> R.string.size_large
-    }
-
 /** Apps in groups, or matching apps while typing. The keyboard's Go key opens the first match, which is marked. */
 @Composable
 fun SearchScreen(

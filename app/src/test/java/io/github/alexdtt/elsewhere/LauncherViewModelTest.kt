@@ -12,11 +12,13 @@ import io.github.alexdtt.elsewhere.data.LayoutSource
 import io.github.alexdtt.elsewhere.data.PauseSource
 import io.github.alexdtt.elsewhere.data.RulesSource
 import io.github.alexdtt.elsewhere.data.SetupSource
+import io.github.alexdtt.elsewhere.data.WidgetSource
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Background
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.InstalledApps
 import io.github.alexdtt.elsewhere.model.OpensToday
@@ -27,6 +29,7 @@ import io.github.alexdtt.elsewhere.model.Setup
 import io.github.alexdtt.elsewhere.model.SetupStep
 import io.github.alexdtt.elsewhere.model.Shortcut
 import io.github.alexdtt.elsewhere.model.TileSize
+import io.github.alexdtt.elsewhere.model.WidgetKind
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +62,13 @@ class LauncherViewModelTest {
     private val newNote = Shortcut("new", "New", null)
     private var appsChanged = {}
     private val events = mutableListOf<Event>()
+
+    /** Android's side of the widgets: which numbers are in use, and the provider each one shows. */
+    private val bound = mutableMapOf<Int, String?>()
+    private var asks = true
+    private var hasSetup = false
+    private val noteList = WidgetKind("test.Notes/List", "Notes list", TileSize.SMALL)
+    private val chats = WidgetKind("test.Chat/List", "Chats", TileSize.SMALL)
 
     private val notes = app("Notes", Group.NORMAL)
     private val chat = app("Chat", Group.MESSAGING)
@@ -116,6 +126,16 @@ class LauncherViewModelTest {
             override fun load() = savedGroups
             override fun save(groups: SearchGroups) { savedGroups = groups }
         },
+        object : WidgetSource {
+            override fun load() = listOf(noteList, chats)
+            override fun preview(kind: WidgetKind) = null
+            override fun allocate() = ((bound.keys.maxOrNull() ?: 0) + 1).also { bound[it] = null }
+            override fun bind(widget: HomeWidget) = !asks.also { if (!it) bound[widget.number] = widget.provider }
+            override fun isReady(widget: HomeWidget) = bound[widget.number] == widget.provider
+            override fun needsSetup(widget: HomeWidget) = hasSetup
+            override fun numbers() = bound.keys.toList()
+            override fun delete(number: Int) { bound -= number }
+        },
         realTime = { real }, clock = { now }, io = dispatcher,
     ).also { viewModel -> CoroutineScope(dispatcher).launch { viewModel.events.collect { events += it } } }
 
@@ -161,6 +181,116 @@ class LauncherViewModelTest {
         launcher.setShowsNames(true)
         launcher.setStartsTyping(false)
         assertEquals(SearchGroups(), savedGroups)
+    }
+
+    private fun LauncherViewModel.answer(allowed: Boolean) {
+        val asked = (this@LauncherViewModelTest.events.last() as Event.AskForWidget).widget
+        if (allowed) bound[asked.number] = asked.provider
+        widgetAllowed(allowed)
+    }
+
+    @Test fun `a widget is added once Android and its app are satisfied`() {
+        hasSetup = true
+        val launcher = start()
+        launcher.show(Screen.Widgets)
+        launcher.addWidget(noteList, TileSize.WIDE)
+        assertEquals(emptyList<HomeWidget>(), savedLayout.widgets)
+        launcher.answer(true)
+        assertTrue(events.last() is Event.SetUpWidget)
+        assertEquals(emptyList<HomeWidget>(), savedLayout.widgets)
+        launcher.widgetSetUp(true)
+        assertEquals(listOf(HomeWidget(1, TileSize.WIDE, noteList.provider)), savedLayout.widgets)
+        assertEquals(setOf(1), launcher.state.value.readyWidgets)
+        assertEquals(listOf("Notes list"), launcher.state.value.widgets.values.toList())
+        assertEquals(Screen.Home, launcher.state.value.screen)
+    }
+
+    @Test fun `a refused widget leaves nothing behind`() {
+        hasSetup = true
+        val launcher = start()
+        launcher.addWidget(noteList, TileSize.SMALL)
+        launcher.answer(false)
+        launcher.addWidget(noteList, TileSize.SMALL)
+        launcher.answer(true)
+        launcher.widgetSetUp(false)
+        launcher.widgetSetUp(true) // An answer that comes twice.
+        assertEquals(emptyMap<Int, String?>(), bound)
+        assertEquals(HomeLayout(), savedLayout)
+    }
+
+    @Test fun `without room Android isn't even asked`() {
+        savedLayout = HomeLayout(grid = List(2) { HomeWidget(it + 1, TileSize.WIDE, noteList.provider).id })
+        savedLayout.widgets.forEach { bound[it.number] = it.provider }
+        val launcher = start()
+        launcher.addWidget(noteList, TileSize.SMALL)
+        assertEquals(listOf<Event>(Event.Message(R.string.widget_full)), events)
+        assertEquals(setOf(1, 2), bound.keys)
+    }
+
+    @Test fun `only always available apps have widgets`() {
+        asks = false
+        val launcher = start()
+        assertEquals(listOf(noteList), launcher.state.value.allowedKinds)
+        launcher.addWidget(noteList, TileSize.SMALL)
+        assertEquals(1, launcher.state.value.widgets.size)
+        for (group in listOf(Group.SHORT_WAIT, Group.MESSAGING, Group.SCROLLING, Group.BROWSER)) {
+            launcher.setGroup(notes, group)
+            if (launcher.state.value.screen is Screen.Confirm) launcher.confirm((launcher.state.value.screen as Screen.Confirm).choice)
+            assertEquals("$group", emptyMap<String, String>(), launcher.state.value.widgets)
+            assertEquals("$group", emptyList<WidgetKind>(), launcher.state.value.allowedKinds)
+        }
+        // It kept its place, so it is back as soon as the app is.
+        savedRules = Rules()
+        assertEquals(1, start().state.value.widgets.size)
+    }
+
+    @Test fun `a hidden widget only gives up its place when it is needed`() {
+        val hidden = HomeWidget(1, TileSize.WIDE, chats.provider)
+        val shown = HomeWidget(2, TileSize.SMALL, noteList.provider)
+        savedLayout = HomeLayout(grid = listOf(hidden.id, shown.id))
+        listOf(hidden, shown).forEach { bound[it.number] = it.provider }
+        val launcher = start()
+        launcher.addToGrid(notes)
+        assertEquals(listOf(hidden.id, shown.id, notes.id), savedLayout.grid)
+        launcher.resizeWidget(shown, TileSize.TALL)
+        assertEquals(listOf(shown.copy(size = TileSize.TALL).id, notes.id), savedLayout.grid)
+        assertEquals(setOf(2), bound.keys)
+    }
+
+    @Test fun `widgets move, change size and go`() {
+        asks = false
+        savedLayout = HomeLayout(grid = listOf(notes.id, clock.id))
+        val launcher = start()
+        launcher.addWidget(noteList, TileSize.SMALL)
+        launcher.moveWidget(savedLayout.widgets.single(), notes.id)
+        launcher.resizeWidget(savedLayout.widgets.single(), TileSize.WIDE)
+        val widget = HomeWidget(1, TileSize.WIDE, noteList.provider)
+        assertEquals(listOf(widget.id, notes.id, clock.id), savedLayout.grid)
+        launcher.removeWidget(widget)
+        assertEquals(listOf(notes.id, clock.id), savedLayout.grid)
+        assertEquals(emptyMap<Int, String?>(), bound)
+    }
+
+    @Test fun `on another phone a saved widget waits to be added again in its place`() {
+        asks = false
+        val saved = HomeWidget(1, TileSize.WIDE, noteList.provider)
+        savedFile = SavedSetup(HomeLayout(grid = listOf(saved.id, notes.id)), Rules(), listOf("", "", ""))
+        val launcher = start()
+        launcher.restore(savedFile!!)
+        assertEquals(emptySet<Int>(), launcher.state.value.readyWidgets)
+        assertEquals(1, launcher.state.value.widgets.size)
+        launcher.addWidgetAgain(saved)
+        assertEquals(listOf(saved.copy(number = 2).id, notes.id), savedLayout.grid)
+        assertEquals(setOf(2), launcher.state.value.readyWidgets)
+        assertEquals(setOf(2), bound.keys)
+    }
+
+    @Test fun `numbers left behind by a closed launcher are given back`() {
+        val kept = HomeWidget(3, TileSize.SMALL, noteList.provider)
+        bound += mapOf(3 to kept.provider, 7 to null)
+        savedLayout = HomeLayout(grid = listOf(kept.id))
+        start()
+        assertEquals(setOf(3), bound.keys)
     }
 
     @Test fun `a new phone can start from a saved setup`() {

@@ -11,9 +11,11 @@ import io.github.alexdtt.elsewhere.data.PauseStore
 import io.github.alexdtt.elsewhere.data.RealClock
 import io.github.alexdtt.elsewhere.data.RulesStore
 import io.github.alexdtt.elsewhere.data.SetupStore
+import io.github.alexdtt.elsewhere.data.WidgetRepository
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.Group
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.Hours
 import io.github.alexdtt.elsewhere.model.OpensToday
 import io.github.alexdtt.elsewhere.model.Rules
@@ -44,10 +46,22 @@ class StorageTest {
         assertEquals(rules, RulesStore(context).load())
     }
 
+    @Test fun widgetNumbersAreGivenBack() {
+        val widgets = WidgetRepository(context)
+        val before = widgets.numbers().toSet()
+        val number = widgets.allocate()
+        assertEquals(before + number, widgets.numbers().toSet())
+        val missing = HomeWidget(number, TileSize.SMALL, "not.there/.Widget")
+        assertEquals(listOf(false, false, false), listOf(widgets.bind(missing), widgets.isReady(missing), widgets.needsSetup(missing)))
+        widgets.delete(number)
+        assertEquals(before, widgets.numbers().toSet())
+        widgets.load().forEach { assertTrue(it.provider, '/' in it.provider) }
+    }
+
     @Test fun aSavedFileComesBackUnchanged() {
         val file = File(context.cacheDir, "setup.json")
         val saved = SavedSetup(
-            HomeLayout(listOf("a/A"), listOf("b/B", "c/C")), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
+            HomeLayout(listOf("a/A"), listOf("b/B", HomeWidget(4, TileSize.WIDE, "d.e/.F").id, "c/C")), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
             SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Jogos"), mapOf(Category.PLAY to TileSize.TALL), showsNames = false, startsTyping = true),
         )
         assertTrue(BackupStore(context).write("${Uri.fromFile(file)}", saved))

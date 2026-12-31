@@ -12,6 +12,12 @@
     <string name="home_full">The home screen is full. Remove an app first.</string>
     <string name="dock_full">The dock is full. Remove an app first.</string>
     <string name="launcher_settings">Launcher settings</string>
+    <string name="add_widget">Add widget</string>
+    <string name="widgets_summary">Only apps that are always available can have widgets. A widget opens its app at once, which would skip the pause of the others.</string>
+    <string name="no_widgets">None of your always available apps has a widget.</string>
+    <string name="widget_full">There isn\'t enough room. Remove something or choose a smaller size.</string>
+    <string name="widget_again">Tap to add it again</string>
+    <string name="cannot_add_widget">This widget can\'t be added</string>
     <string name="never_mind">Never mind</string>
     <string name="open">Open</string>
     <string name="wait_title">Take a moment</string>
@@ -112,7 +118,7 @@
     <string name="setup_place">Place an app</string>
     <string name="setup_place_text">Hold its icon in search.</string>
     <string name="setup_change">Change your choices</string>
-    <string name="setup_change_text">Hold an empty spot on the home screen.</string>
+    <string name="setup_change_text">Hold an empty spot on the home screen and tap Launcher settings.</string>
     <string name="ideas">Things I\'d rather do</string>
     <string name="ideas_summary">One of these shows while you wait for a distracting app.</string>
     <string name="idea_example">For example, 10 push-ups</string>
@@ -149,7 +155,7 @@
     <string name="cannot_use_file">This isn\'t a file saved by Elsewhere</string>
     <string name="setup_restore">Use a saved setup</string>
     <string name="about">About</string>
-    <string name="about_summary">Free and open source. Elsewhere has no internet permission, so nothing you do here leaves your phone.</string>
+    <string name="about_summary">Free and open source. Elsewhere has no internet permission, so nothing you do here leaves your phone. Widgets are run by their own apps, which may use the internet.</string>
     <string name="version">Version</string>
     <string name="source_code">Source code</string>
     <string name="report_problem">Report a problem</string>
