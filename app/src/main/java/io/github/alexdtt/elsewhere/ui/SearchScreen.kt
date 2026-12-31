@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -41,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -94,7 +97,7 @@ private val Category.title
         Category.OTHER -> R.string.category_other
     }
 
-/** Apps in groups, or matching apps while typing. The keyboard's Go key opens the first match. */
+/** Apps in groups, or matching apps while typing. The keyboard's Go key opens the first match, which is marked. */
 @Composable
 fun SearchScreen(
     apps: List<AppEntry>,
@@ -131,7 +134,7 @@ fun SearchScreen(
         SearchField(query, { query = it }) {
             if (query.isNotBlank()) results.firstOrNull()?.let { actions.open(it, null) }
         }
-        if (query.isNotBlank()) AppGrid(results, layout, actions)
+        if (query.isNotBlank()) key(query) { AppGrid(results, layout, actions, marksFirst = true) } // Starts at the top again.
         else AnimatedContent(
             openGroup, Modifier.onGloballyPositioned { area = it.boundsInRoot() },
             transitionSpec = {
@@ -220,13 +223,17 @@ private fun SearchField(query: String, onChange: (String) -> Unit, onGo: () -> U
 }
 
 @Composable
-private fun AppGrid(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions) {
+private fun AppGrid(apps: List<AppEntry>, layout: HomeLayout, actions: AppActions, marksFirst: Boolean = false) {
+    val bestMatch = stringResource(R.string.best_match)
     if (apps.isEmpty()) return Text(stringResource(R.string.no_results), Modifier.padding(24.dp), color = QuietInk)
     LazyVerticalGrid(
         GridCells.Fixed(HomeLayout.COLUMNS), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(apps, key = { it.id }) { app -> LabelledApp(app, layout, actions) }
+        itemsIndexed(apps, key = { _, app -> app.id }) { index, app ->
+            val mark = Modifier.background(Ink.copy(alpha = 0.18f), RoundedCornerShape(16.dp)).semantics { stateDescription = bestMatch }
+            LabelledApp(app, layout, actions, if (marksFirst && index == 0) mark else Modifier)
+        }
     }
 }
 

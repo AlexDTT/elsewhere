@@ -16,8 +16,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -368,6 +372,7 @@ class ScreensTest {
         showSearch()
         rule.onNode(hasSetTextAction()).performTextInput("map")
         rule.onNodeWithText("Mail").assertDoesNotExist()
+        rule.onNode(hasStateDescription("Best match")).assertTextEquals("Maps")
         rule.onNode(hasSetTextAction()).performImeAction()
         assertEquals(listOf("open Maps"), events)
     }
@@ -384,6 +389,14 @@ class ScreensTest {
         Espresso.pressBack()
         rule.onNodeWithText("Money").assertIsDisplayed()
         rule.onNodeWithText("Choose home app").assertDoesNotExist()
+    }
+
+    @Test fun theBestMatchStaysInSightWhileTyping() {
+        showSearch((10..99).map { fakeApp("Tool$it") } + fakeApp("Best tool"))
+        rule.onNode(hasSetTextAction()).performTextInput("tool")
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(85)
+        rule.onNode(hasSetTextAction()).performTextReplacement("t")
+        rule.onNode(hasStateDescription("Best match")).assertIsDisplayed().assertTextEquals("Tool10")
     }
 
     @Test fun anAppMovesToAnotherGroup() {

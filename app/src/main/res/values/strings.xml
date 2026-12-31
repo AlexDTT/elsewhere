@@ -122,6 +122,7 @@
     </plurals>
     <string name="options">Options</string>
     <string name="move_to_group">Move to group</string>
+    <string name="best_match">Best match</string>
     <string name="rename">Rename</string>
     <string name="group_name">Group name</string>
     <string name="save">Save</string>

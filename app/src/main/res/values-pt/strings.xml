@@ -123,6 +123,7 @@
     </plurals>
     <string name="options">Opções</string>
     <string name="move_to_group">Mover para grupo</string>
+    <string name="best_match">Melhor resultado</string>
     <string name="rename">Mudar o nome</string>
     <string name="group_name">Nome do grupo</string>
     <string name="save">Guardar</string>
