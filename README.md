@@ -27,8 +27,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="32%" alt="Home screen with a large clock, six apps and a dock">
-  <img src="docs/screenshots/search.png" width="32%" alt="Search screen with apps in groups such as Travel and Tools">
+  <img src="docs/screenshots/home.png" width="32%" alt="Home screen with a large clock, a calendar widget, four apps and a dock">
+  <img src="docs/screenshots/search.png" width="32%" alt="Search screen with a clock widget among groups such as Travel and Tools">
   <img src="docs/screenshots/wait.png" width="32%" alt="Ten second pause before Chrome opens, with the text Opened 3 times today">
 </p>
 
@@ -47,8 +47,12 @@
     <td valign="top"><strong>Rules that survive an impulse</strong><br>Stricter rules apply at once. Looser ones ask "Are you sure?" and wait 10 seconds. At night they can't be made looser at all.</td>
   </tr>
   <tr>
-    <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Drag anything to where you want it. A shadow shows where it will land. Choose the size, colour and font of the clock. Your own photo sits behind it all.</td>
-    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Move apps between groups. Give the groups other places, sizes and names, or hide the names. Widgets can stand between them.</td>
+    <td valign="top"><strong>A calm home screen</strong><br>A clock, up to 16 apps and a dock with four more. Your own photo sits behind them, with nothing that asks for your attention.</td>
+    <td valign="top"><strong>Search in groups</strong><br>Swipe up to find your other apps, sorted into groups like Travel, Money and Work. Or type part of a name and press Enter.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Widgets that don't distract</strong><br>Put them on the home screen or in search. Only always available apps can have one, so nothing gets around the pause.</td>
+    <td valign="top"><strong>Yours to arrange</strong><br>Move the clock, apps, widgets and search groups. Resize widgets and groups. Rename the groups, or hide all the names.</td>
   </tr>
   <tr>
     <td valign="top"><strong>Your setup in a file</strong><br>Save your rules, home screen, search groups and ideas, for example for a new phone. Restoring them later follows the same rules as any looser change.</td>
@@ -74,6 +78,21 @@
 You can move any app to another group in the settings, except Phone and Settings. Those always work. A stricter change can be undone for 10 minutes.
 
 </details>
+
+### Make it yours
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/move.png" alt="An app being dragged, with a shadow at the end of the row where it will land"></td>
+    <td width="33%"><img src="docs/screenshots/clock.png" alt="Customise clock screen with a preview and choices for size, colour, font and date"></td>
+    <td width="33%"><img src="docs/screenshots/minimal.png" alt="Home screen without app names or widgets, with a sand-coloured clock at the bottom left"></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Drag things into place.</strong> A shadow shows where they will land and the rest makes room.</td>
+    <td valign="top"><strong>Style the clock.</strong> Choose its size, colour and font with a preview over your own background.</td>
+    <td valign="top"><strong>Keep it as empty as you like.</strong> Hide the date and the app names. Put the clock in any of nine places.</td>
+  </tr>
+</table>
 
 ## Why I built this
 
