@@ -90,7 +90,8 @@ I'm sharing it because I'm surely not the only one. It should be free, private a
 | Topic | How Elsewhere handles it |
 |---|---|
 | **Internet** | No permission. The app can't send anything anywhere. |
-| **Other permissions** | Two small ones. `REQUEST_DELETE_PACKAGES` lets it ask Android to uninstall an app. Android always asks you first. `EXPAND_STATUS_BAR` opens the notifications when you swipe down. It can't read them. |
+| **Other permissions** | Three small ones. `REQUEST_DELETE_PACKAGES` lets it ask Android to uninstall an app. Android always asks you first. `EXPAND_STATUS_BAR` opens the notifications when you swipe down. It can't read them. `BIND_APPWIDGET` shows widgets. Android asks you first and warns that Elsewhere can access what a widget shows. Elsewhere only displays it. |
+| **Widgets** | Each one is run by its own app, as on any home screen. That app may use the internet, but Elsewhere still can't. |
 | **Your data** | It doesn't ask for contacts, location, notifications, usage history or Accessibility. |
 | **What it saves** | Your layout, rules, search groups, ideas and a copy of the background photo you chose. It also counts how often you opened distracting apps today. All of it stays on your phone. |
 | **Backups** | Its data is left out of cloud backups and transfers to a new phone. You can save your setup to a file yourself, wherever you want it. |
@@ -153,6 +154,8 @@ Your build is signed with your computer's debug key, unless you make your own ke
 | Close a group | Tap an empty spot, or go back |
 | Add or remove an app | Hold its icon |
 | Move an app | Hold its icon, then drag it. It can go into the dock too |
+| Add a widget | Hold an empty part of the home screen and tap **Add widget**. Only always available apps have them, so nothing skips the pause |
+| Change, move or remove a widget | Hold it. Drag it to move it |
 | Use an app's shortcuts, such as a new event | Hold its icon. Distracting apps have none, so nothing skips the pause |
 | Move an app to another search group | Hold its icon in search and tap **Move to group** |
 | Open the best match | Type part of its name and press Enter |
@@ -161,7 +164,7 @@ Your build is signed with your computer's debug key, unless you make your own ke
 | Open search with the keyboard ready | Turn it on under **Search** in the settings |
 | Uninstall an app | Hold its icon and tap **Uninstall**. Apps that came with the phone don't have this |
 | Change an app's notifications | Hold its icon and tap **App info** |
-| Open the settings | Hold an empty part of the home screen |
+| Open the settings | Hold an empty part of the home screen and tap **Launcher settings** |
 | Use the same photo as phone wallpaper | In the settings, under **Background** |
 | Save or restore your setup | In the settings, under **Your setup** |
 | Report a problem | In the settings, under **About** |
