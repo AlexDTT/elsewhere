@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -104,7 +105,7 @@ fun HomeScreen(
                 grid.forEach { id ->
                     val widget = HomeWidget.parse(id)
                     // A widget keeps its number when its size changes, so it doesn't have to be drawn again.
-                    if (widget != null) key(widget.number) { WidgetTile(widget, layout, widgets, background, drag, Modifier.inPlaceOrHand(id, drag)) }
+                    if (widget != null) key(widget.number) { WidgetTile(widget, moves(widget.id, layout.grid) { widgets.move(widget, it) }, widgets, Modifier.inPlaceOrHand(id, drag).padding(6.dp), Modifier.frosted(background, RectangleShape), drag) }
                     else byId[id]?.let { key(id) { LabelledApp(it, layout, actions, Modifier.inPlace(id, drag).fillMaxWidth(), drag) } }
                 }
             }

@@ -43,6 +43,7 @@ fun LauncherScreen(
         when (state.screen) {
             is Screen.Confirm, is Screen.Restore -> viewModel.show(Screen.Settings)
             Screen.Setup -> viewModel.setupBack()
+            Screen.Widgets(forSearch = true) -> viewModel.show(Screen.Search)
             else -> viewModel.showHome() // On the home screen itself, Back does nothing.
         }
     }
@@ -57,6 +58,14 @@ fun LauncherScreen(
         info = viewModel::openInfo,
         uninstall = viewModel::uninstall,
         move = viewModel::move,
+    )
+    val widgets = HomeWidgets(
+        shown = state.widgets,
+        ready = state.readyWidgets,
+        view = widgetView,
+        addAgain = viewModel::addWidgetAgain,
+        resize = viewModel::resizeWidget,
+        remove = viewModel::removeWidget,
     )
     val reveal = rememberReveal()
     // Search lies over the home screen, so both count as one place here.
@@ -90,16 +99,7 @@ fun LauncherScreen(
                             onClock = viewModel::openClock,
                             onNotifications = viewModel::openNotifications,
                             onDrag = onDrag,
-                            widgets = HomeWidgets(
-                                shown = state.widgets,
-                                ready = state.readyWidgets,
-                                view = widgetView,
-                                add = { viewModel.show(Screen.Widgets) },
-                                addAgain = viewModel::addWidgetAgain,
-                                resize = viewModel::resizeWidget,
-                                remove = viewModel::removeWidget,
-                                move = viewModel::moveWidget,
-                            ),
+                            widgets = widgets.copy(add = { viewModel.show(Screen.Widgets()) }, move = viewModel::moveWidget),
                         )
                     },
                     search = { onDrag ->
@@ -109,6 +109,10 @@ fun LauncherScreen(
                             onClose = viewModel::showHome,
                             onMove = viewModel::moveToGroup,
                             onRename = viewModel::renameGroup,
+                            widgets = widgets.copy(
+                                add = { viewModel.show(Screen.Widgets(forSearch = true)) },
+                            ),
+                            onPlace = viewModel::moveInSearch,
                             onResize = viewModel::resizeGroup,
                             isOpen = state.screen == Screen.Search,
                             onDrag = onDrag,
@@ -154,7 +158,7 @@ fun LauncherScreen(
                     onPage = viewModel::openPage,
                     list = settingsList,
                 )
-                Screen.Widgets -> WidgetsScreen(state.installed.all, state.allowedKinds, viewModel::widgetPreview, viewModel::addWidget)
+                is Screen.Widgets -> WidgetsScreen(state.installed.all, state.allowedKinds, viewModel::widgetPreview, viewModel::addWidget)
                 is Screen.Confirm -> ConfirmScreen(
                     screen.choice, screen.app, state.rules, state.minute,
                     onKeep = { viewModel.show(Screen.Settings) },

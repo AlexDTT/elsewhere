@@ -13,6 +13,7 @@
     <string name="dock_full">The dock is full. Remove an app first.</string>
     <string name="launcher_settings">Launcher settings</string>
     <string name="add_widget">Add widget</string>
+    <string name="remove_widget">Remove</string>
     <string name="widgets_summary">Only apps that are always available can have widgets. A widget opens its app at once, which would skip the pause of the others.</string>
     <string name="no_widgets">None of your always available apps has a widget.</string>
     <string name="widget_full">There isn\'t enough room. Remove something or choose a smaller size.</string>
@@ -129,7 +130,7 @@
     <string name="options">Options</string>
     <string name="move_to_group">Move to group</string>
     <string name="best_match">Best match</string>
-    <string name="search_summary">Enter on the keyboard opens the best match. Hold a group to change its size or name.</string>
+    <string name="search_summary">Enter on the keyboard opens the best match. Hold a group to change its size, name or place.</string>
     <string name="starts_typing">Open with the keyboard ready</string>
     <string name="shows_names">Show group names</string>
     <string name="size">Size</string>

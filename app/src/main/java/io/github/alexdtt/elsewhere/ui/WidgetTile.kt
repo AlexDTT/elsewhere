@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,12 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.alexdtt.elsewhere.R
-import io.github.alexdtt.elsewhere.model.Background
-import io.github.alexdtt.elsewhere.model.HomeLayout
 import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.TileSize
 
-/** The widgets on the home screen and what can be done with them. */
+/** The widgets on the home screen or in search and what can be done with them. */
 data class HomeWidgets(
     /** The ones to show, by their ID, with their names. */
     val shown: Map<String, String> = emptyMap(),
@@ -62,36 +61,41 @@ data class HomeWidgets(
 
 private val shape = RoundedCornerShape(22.dp)
 
-/** Its app draws it and answers taps. Press and hold belongs to the launcher, for the menu and for moving it. */
+/**
+ * Its app draws it and answers taps. Press and hold belongs to the launcher, for the menu and for moving it.
+ * Without [drag], the menu moves it.
+ */
 @Composable
-fun WidgetTile(widget: HomeWidget, layout: HomeLayout, widgets: HomeWidgets, background: Background?, drag: HomeDrag, modifier: Modifier) {
+fun WidgetTile(widget: HomeWidget, moves: Moves, widgets: HomeWidgets, modifier: Modifier, empty: Modifier, drag: HomeDrag? = null) {
     var menuOpen by remember { mutableStateOf(false) }
     var choosesSize by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val name = widgets.shown[widget.id].orEmpty()
     val options = stringResource(R.string.options)
-    val moves = moves(widget.id, layout.grid) { widgets.move(widget, it) }
+    val actions = moves.asActions()
+    val focus = LocalFocusManager.current
     fun openMenu() {
+        focus.clearFocus()
         choosesSize = false
         menuOpen = true
     }
-    if (drag.item != null) menuOpen = false
+    if (drag?.item != null) menuOpen = false
     Box(
-        modifier.padding(6.dp)
+        modifier
             .semantics {
                 contentDescription = name
-                customActions = moves
+                customActions = actions
                 onLongClick(options) { openMenu(); true }
             }
             .held {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                drag.hold(HomeItem.Widget(widget))
+                drag?.hold(HomeItem.Widget(widget))
                 openMenu()
             },
     ) {
         if (widget.number in widgets.ready) AndroidView({ widgets.view(it, widget.number) }, Modifier.fillMaxSize().clip(shape))
         else Column(
-            Modifier.fillMaxSize().frosted(background, shape).clickable(role = Role.Button) { widgets.addAgain(widget) }.padding(12.dp),
+            Modifier.fillMaxSize().clip(shape).then(empty).clickable(role = Role.Button) { widgets.addAgain(widget) }.padding(12.dp),
             Arrangement.Center, Alignment.CenterHorizontally,
         ) {
             Text(name, fontSize = 15.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -102,10 +106,21 @@ fun WidgetTile(widget: HomeWidget, layout: HomeLayout, widgets: HomeWidgets, bac
                 MenuChoice(stringResource(size.title), isCurrent = size == widget.size) { menuOpen = false; widgets.resize(widget, size) }
             } else {
                 DropdownMenuItem(text = { Text(stringResource(R.string.size)) }, onClick = { choosesSize = true })
-                DropdownMenuItem(text = { Text(stringResource(R.string.remove)) }, onClick = { menuOpen = false; widgets.remove(widget) })
+                if (drag == null) MoveChoices(moves) { menuOpen = false }
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (drag == null) R.string.remove_widget else R.string.remove)) },
+                    onClick = { menuOpen = false; widgets.remove(widget) },
+                )
             }
         }
     }
+}
+
+/** For places where nothing can be dragged. */
+@Composable
+fun MoveChoices(moves: Moves, onClose: () -> Unit) {
+    moves.earlier?.let { DropdownMenuItem(text = { Text(stringResource(R.string.move_earlier)) }, onClick = { onClose(); it() }) }
+    moves.later?.let { DropdownMenuItem(text = { Text(stringResource(R.string.move_later)) }, onClick = { onClose(); it() }) }
 }
 
 /** Notices a long press before the widget does. From then on the widget gets nothing more of that touch. */

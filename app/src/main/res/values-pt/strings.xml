@@ -12,6 +12,7 @@
     <string name="dock_full">A barra de apps está cheia. Remova uma app primeiro.</string>
     <string name="launcher_settings">Definições do Elsewhere</string>
     <string name="add_widget">Adicionar widget</string>
+    <string name="remove_widget">Remover</string>
     <string name="widgets_summary">Só as apps sempre disponíveis podem ter widgets. Um widget abre logo a sua app, o que evitaria a pausa das outras.</string>
     <string name="no_widgets">Nenhuma das suas apps sempre disponíveis tem um widget.</string>
     <string name="widget_full">Não há espaço suficiente. Remova algo ou escolha um tamanho mais pequeno.</string>
@@ -130,7 +131,7 @@
     <string name="options">Opções</string>
     <string name="move_to_group">Mover para grupo</string>
     <string name="best_match">Melhor resultado</string>
-    <string name="search_summary">A tecla Enter abre o melhor resultado. Mantenha um grupo premido para mudar o tamanho ou o nome.</string>
+    <string name="search_summary">A tecla Enter abre o melhor resultado. Mantenha um grupo premido para mudar o tamanho, o nome ou o lugar.</string>
     <string name="starts_typing">Abrir com o teclado pronto</string>
     <string name="shows_names">Mostrar os nomes dos grupos</string>
     <string name="size">Tamanho</string>

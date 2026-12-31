@@ -127,6 +127,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        widgets.forgetViews()
+        super.onDestroy()
+    }
+
     private fun handle(event: Event) = when (event) {
         is Event.Message -> toast(event.text)
         is Event.Open -> check(repository.open(event.app, event.from, growingFrom(event.from)))

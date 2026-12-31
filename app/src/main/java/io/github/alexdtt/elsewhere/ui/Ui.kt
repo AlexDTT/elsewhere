@@ -221,7 +221,7 @@ fun AppItem(
     var choosesGroup by remember { mutableStateOf(false) }
     val options = stringResource(R.string.options)
     val inDock = app.id in layout.dock
-    val moves = if (drag == null) emptyList() else moves(app.id, if (inDock) layout.dock else layout.grid) { actions.move(app, inDock, it) }
+    val moves = if (drag == null) emptyList() else moves(app.id, if (inDock) layout.dock else layout.grid) { actions.move(app, inDock, it) }.asActions()
     Box(
         modifier
             .onGloballyPositioned { bounds = it.boundsInWindow().toAndroidRectF().run { Rect().also(::roundOut) } }
@@ -290,14 +290,23 @@ fun MenuChoice(text: String, isCurrent: Boolean, onClick: () -> Unit) = Dropdown
     modifier = Modifier.semantics { selected = isCurrent },
 )
 
-/** Moving an icon without dragging it, for people who use a screen reader or a switch. */
-@Composable
-fun moves(id: String, items: List<String>, move: (before: String?) -> Unit): List<CustomAccessibilityAction> {
+/** Moving something one place along. Null where there is nowhere to go. */
+class Moves(val earlier: (() -> Unit)?, val later: (() -> Unit)?)
+
+fun moves(id: String, items: List<String>, move: (before: String?) -> Unit): Moves {
     val place = items.indexOf(id)
-    val earlier = CustomAccessibilityAction(stringResource(R.string.move_earlier)) { move(items[place - 1]); true }
-    val later = CustomAccessibilityAction(stringResource(R.string.move_later)) { move(items.getOrNull(place + 2)); true }
-    return listOfNotNull(earlier.takeIf { place > 0 }, later.takeIf { place in 0 until items.lastIndex })
+    return Moves(
+        earlier = { move(items[place - 1]) }.takeIf { place > 0 },
+        later = { move(items.getOrNull(place + 2)) }.takeIf { place in 0 until items.lastIndex },
+    )
 }
+
+/** For screen readers, which can't drag. */
+@Composable
+fun Moves.asActions(): List<CustomAccessibilityAction> = listOfNotNull(
+    earlier?.let { CustomAccessibilityAction(stringResource(R.string.move_earlier)) { it(); true } },
+    later?.let { CustomAccessibilityAction(stringResource(R.string.move_later)) { it(); true } },
+)
 
 @Composable
 private fun MenuLine() = HorizontalDivider(Modifier.padding(vertical = 4.dp), thickness = 0.5.dp, color = Ink.copy(alpha = 0.18f))

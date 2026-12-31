@@ -192,7 +192,7 @@ class LauncherViewModelTest {
     @Test fun `a widget is added once Android and its app are satisfied`() {
         hasSetup = true
         val launcher = start()
-        launcher.show(Screen.Widgets)
+        launcher.show(Screen.Widgets())
         launcher.addWidget(noteList, TileSize.WIDE)
         assertEquals(emptyList<HomeWidget>(), savedLayout.widgets)
         launcher.answer(true)
@@ -283,6 +283,54 @@ class LauncherViewModelTest {
         assertEquals(listOf(saved.copy(number = 2).id, notes.id), savedLayout.grid)
         assertEquals(setOf(2), launcher.state.value.readyWidgets)
         assertEquals(setOf(2), bound.keys)
+    }
+
+    @Test fun `a widget for search is added, resized, moved and removed there`() {
+        val launcher = start()
+        launcher.show(Screen.Widgets(forSearch = true))
+        launcher.addWidget(noteList, TileSize.SMALL)
+        launcher.answer(true)
+        val widget = HomeWidget(1, TileSize.SMALL, noteList.provider)
+        assertEquals(listOf(widget), savedGroups.widgets)
+        assertEquals(HomeLayout(), savedLayout)
+        assertEquals(Screen.Search, launcher.state.value.screen)
+        assertEquals(setOf(widget.id), launcher.state.value.widgets.keys)
+        val large = widget.copy(size = TileSize.TALL)
+        launcher.resizeWidget(widget, TileSize.TALL)
+        assertEquals(listOf(large), savedGroups.widgets)
+        launcher.moveInSearch(large.id, null)
+        assertEquals(large.id, savedGroups.order.last())
+        launcher.removeWidget(large)
+        assertEquals(emptyList<HomeWidget>(), savedGroups.widgets)
+        assertEquals(emptyMap<Int, String?>(), bound)
+    }
+
+    @Test fun `search has room when the home screen is full`() {
+        savedLayout = HomeLayout(grid = List(2) { HomeWidget(it + 1, TileSize.WIDE, noteList.provider).id })
+        savedLayout.widgets.forEach { bound[it.number] = it.provider }
+        asks = false
+        val launcher = start()
+        launcher.show(Screen.Widgets(forSearch = true))
+        launcher.addWidget(noteList, TileSize.WIDE)
+        assertEquals(listOf(HomeWidget(3, TileSize.WIDE, noteList.provider)), savedGroups.widgets)
+        assertEquals(setOf(1, 2, 3), bound.keys)
+        assertEquals(setOf(1, 2, 3), start().state.value.readyWidgets)
+        assertEquals(setOf(1, 2, 3), bound.keys)
+    }
+
+    @Test fun `search hides widgets by the same rules and can add them again`() {
+        asks = false
+        val hidden = HomeWidget(1, TileSize.SMALL, chats.provider)
+        val saved = HomeWidget(2, TileSize.WIDE, noteList.provider)
+        savedGroups = SearchGroups().withWidget(hidden).withWidget(saved)
+        val launcher = start()
+        assertEquals(setOf(saved.id), launcher.state.value.widgets.keys)
+        assertEquals(emptySet<Int>(), launcher.state.value.readyWidgets)
+        launcher.addWidgetAgain(saved)
+        val again = launcher.state.value.groups.widgets.first()
+        assertEquals(noteList.provider to TileSize.WIDE, again.provider to again.size)
+        assertEquals(setOf(again.number), launcher.state.value.readyWidgets)
+        assertEquals(HomeLayout(), savedLayout)
     }
 
     @Test fun `numbers left behind by a closed launcher are given back`() {

@@ -31,6 +31,7 @@ import kotlin.math.min
 class WidgetRepository(private val context: Context) : WidgetSource {
     private val manager = AppWidgetManager.getInstance(context)
     private val host = Host(context)
+    private val views = HashMap<Int, View>()
     private val density = context.resources.displayMetrics.density
 
     /** Only the user's own apps, because a rule for a work app can't be told apart from the one for its widget. */
@@ -74,7 +75,10 @@ class WidgetRepository(private val context: Context) : WidgetSource {
 
     override fun numbers() = works { host.appWidgetIds.toList() }.orEmpty()
 
-    override fun delete(number: Int) = host.deleteAppWidgetId(number)
+    override fun delete(number: Int) {
+        views -= number
+        host.deleteAppWidgetId(number)
+    }
 
     /** Android's own question, whether this launcher may show the widget. */
     fun question(widget: HomeWidget): Intent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
@@ -90,8 +94,14 @@ class WidgetRepository(private val context: Context) : WidgetSource {
         works { if (on) host.startListening() else host.stopListening() }
     }
 
-    fun view(context: Context, number: Int): View =
-        works { host.createView(context, number, manager.getAppWidgetInfo(number)) } ?: View(context)
+    /** Each widget is only drawn from nothing once. Search comes and goes too often for that. */
+    fun view(context: Context, number: Int): View {
+        val known = views[number]?.also { (it.parent as? ViewGroup)?.removeView(it) }
+        return known ?: works { host.createView(context, number, manager.getAppWidgetInfo(number)) }?.also { views[number] = it } ?: View(context)
+    }
+
+    /** The views belong to one activity, so they go with it. */
+    fun forgetViews() = views.clear()
 
     /** The widget system runs in other apps, so anything can fail at any time. */
     private fun <T> works(action: () -> T?): T? = try {

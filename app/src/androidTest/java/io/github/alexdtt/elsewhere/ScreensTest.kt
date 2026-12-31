@@ -275,15 +275,43 @@ class ScreensTest {
         assertEquals(listOf("finish false"), events)
     }
 
-    private fun showSearch(shown: List<AppEntry> = apps, start: SearchGroups = SearchGroups()) = rule.setContent {
+    private fun showSearch(shown: List<AppEntry> = apps, start: SearchGroups = SearchGroups(), widgets: HomeWidgets = HomeWidgets()) = rule.setContent {
         var groups by remember { mutableStateOf(start) }
         CalmTheme {
             SearchScreen(
                 shown, HomeLayout(), actions, groups, { events += "settings" }, { events += "close" },
                 onMove = { app, category -> groups = groups.with(app, category) }, onRename = { category, name -> groups = groups.renamed(category, name) },
                 onResize = { category, size -> groups = groups.resized(category, size) },
+                widgets = widgets,
+                onPlace = { id, before -> groups = groups.placed(id, before) },
             )
         }
+    }
+
+    private fun top(name: String) = rule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot.top
+
+    @Test fun aWidgetStandsAmongTheGroupsAndMoves() {
+        showSearch(listOf(fakeApp("Tool").copy(category = Category.TOOLS)), SearchGroups().withWidget(agenda), widgets())
+        rule.onNodeWithContentDescription("Agenda").assertIsDisplayed()
+        rule.onNodeWithText("Tools").assertIsDisplayed()
+        val group = { rule.onNodeWithText("Tools").fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("Agenda") < group())
+        rule.onNodeWithContentDescription("Agenda").performTouchInput { longClick() }
+        rule.onNodeWithText("Move earlier").assertDoesNotExist()
+        rule.onNodeWithText("Move later").performClick()
+        rule.waitForIdle()
+        assertTrue(top("Agenda") > group())
+        rule.onNodeWithContentDescription("Agenda").performTouchInput { longClick() }
+        rule.onNodeWithText("Remove").performClick()
+        assertEquals(listOf("remove 5"), events)
+    }
+
+    @Test fun searchOffersWidgetsAndHidesThemWhileSearching() {
+        showSearch(start = SearchGroups().withWidget(agenda), widgets = widgets())
+        rule.onNodeWithText("Add widget").performScrollTo().performClick()
+        assertEquals(listOf("add widget"), events)
+        rule.onNode(hasSetTextAction()).performTextInput("ma")
+        rule.onNodeWithContentDescription("Agenda").assertDoesNotExist()
     }
 
     private fun showSettings(rules: Rules) = rule.setContent {

@@ -62,7 +62,7 @@ class StorageTest {
         val file = File(context.cacheDir, "setup.json")
         val saved = SavedSetup(
             HomeLayout(listOf("a/A"), listOf("b/B", HomeWidget(4, TileSize.WIDE, "d.e/.F").id, "c/C")), Rules(mapOf("night" to "1320-420", "app:a.b" to "BROWSER")), listOf("Ler \"isto\"", "", ""),
-            SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Jogos"), mapOf(Category.PLAY to TileSize.TALL), showsNames = false, startsTyping = true),
+            SearchGroups(mapOf("a.b" to Category.MONEY), mapOf(Category.PLAY to "Jogos"), mapOf(Category.PLAY to TileSize.TALL), order = listOf(HomeWidget(6, TileSize.WIDE, "d.e/.F").id, Category.PLAY.name), showsNames = false, startsTyping = true),
         )
         assertTrue(BackupStore(context).write("${Uri.fromFile(file)}", saved))
         assertEquals(saved, BackupStore(context).read("${Uri.fromFile(file)}"))

@@ -55,8 +55,8 @@ sealed interface Screen {
     data object Setup : Screen
     data object Search : Screen
     data object Settings : Screen
-    /** Choosing a widget for the home screen. */
-    data object Widgets : Screen
+    /** Choosing a widget for the home screen, or for search. */
+    data class Widgets(val forSearch: Boolean = false) : Screen
     data object Leave : Screen
     /** A looser choice, for a time range or for [app]. */
     data class Confirm(val choice: Choice, val app: AppEntry? = null) : Screen
@@ -114,10 +114,13 @@ data class LauncherState(
     val allowedKinds get() = installed.all.filter { it.profile == null && group(it) == Group.NORMAL }
         .mapTo(HashSet()) { it.packageName }.let { allowed -> widgetKinds.filter { it.packageName in allowed } }
 
+    /** The ones on the home screen and in search, also when they are hidden. */
+    val allWidgets get() = layout.widgets + groups.widgets
+
     /** The widgets that show right now, by their ID, with their names. */
     val widgets: Map<String, String> get() {
         val names = allowedKinds.associate { it.provider to it.label }
-        return layout.widgets.mapNotNull { widget -> names[widget.provider]?.let { widget.id to it } }.toMap()
+        return allWidgets.mapNotNull { widget -> names[widget.provider]?.let { widget.id to it } }.toMap()
     }
 
     /** Apps whose group can be changed. An app and its copy at work share one rule, so the copy isn't listed again. */
@@ -138,6 +141,9 @@ data class LauncherState(
     /** Browsers stay off the home screen. */
     fun canPlace(app: AppEntry) = group(app) != Group.BROWSER
 }
+
+/** A widget that Android or its app still asks about, and the one whose place it takes. */
+private data class Coming(val widget: HomeWidget, val replaces: HomeWidget?, val forSearch: Boolean)
 
 /** Holds the launcher's state and decides what each action does. Knows nothing about how it looks. */
 class LauncherViewModel(
@@ -166,8 +172,7 @@ class LauncherViewModel(
     private var loading: Job? = null
     private var ideasShown = 0
 
-    /** A widget on its way to the home screen, and the ID of the one it takes the place of. */
-    private var coming: Pair<HomeWidget, String?>? = null
+    private var coming: Coming? = null
     private val stopObserving = appSource.observe(::loadApps)
 
     init {
@@ -274,49 +279,63 @@ class LauncherViewModel(
     /** Without room it says so before Android asks anything. */
     fun addWidget(kind: WidgetKind, size: TileSize) {
         val plan = HomeWidget(0, size, kind.provider)
-        if (changed { withInGrid(plan.id, it) } == null) return send(Event.Message(R.string.widget_full))
-        fetch(plan, replaces = null)
+        val forSearch = (state.value.screen as? Screen.Widgets)?.forSearch == true
+        if (!forSearch && changed { withInGrid(plan.id, it) } == null) return send(Event.Message(R.string.widget_full))
+        fetch(plan, replaces = null, forSearch)
     }
 
     /** After restoring a file on another phone, Android has to be asked again. */
-    fun addWidgetAgain(widget: HomeWidget) = fetch(widget, replaces = widget.id)
+    fun addWidgetAgain(widget: HomeWidget) = fetch(widget, replaces = widget, forSearch = widget in state.value.groups.widgets)
 
-    private fun fetch(plan: HomeWidget, replaces: String?) {
+    private fun fetch(plan: HomeWidget, replaces: HomeWidget?, forSearch: Boolean) {
         dropComing()
         // A restored file can hold numbers of another phone, so those are skipped.
-        val taken = state.value.layout.widgets.map { it.number }
+        val taken = state.value.allWidgets.map { it.number }
         val widget = plan.copy(number = generateSequence(widgetSource::allocate).first { it !in taken })
-        coming = widget to replaces
+        coming = Coming(widget, replaces, forSearch)
         if (widgetSource.bind(widget)) widgetAllowed(true) else send(Event.AskForWidget(widget))
     }
 
     fun widgetAllowed(allowed: Boolean) {
-        val (widget) = coming ?: return
+        val widget = coming?.widget ?: return
         if (!allowed || !widgetSource.isReady(widget)) return dropComing()
         if (widgetSource.needsSetup(widget)) send(Event.SetUpWidget(widget)) else widgetSetUp(true)
     }
 
     fun widgetSetUp(done: Boolean) {
-        val (widget, old) = coming ?: return
+        val (widget, old, forSearch) = coming ?: return
         if (!done) return dropComing()
         coming = null
         mutableState.update { it.copy(readyWidgets = it.readyWidgets + widget.number) }
-        val placed = changeLayout(R.string.widget_full) { if (old == null) withInGrid(widget.id, it) else replaced(old, widget.id, it) }
+        if (forSearch) {
+            changeGroups { if (old == null) withWidget(widget) else replaced(old, widget) }
+            return show(Screen.Search)
+        }
+        val placed = changeLayout(R.string.widget_full) { if (old == null) withInGrid(widget.id, it) else replaced(old.id, widget.id, it) }
         if (placed) showHome() else widgetSource.delete(widget.number)
     }
 
     private fun dropComing() {
-        coming?.let { (widget) -> widgetSource.delete(widget.number) }
+        coming?.let { widgetSource.delete(it.widget.number) }
         coming = null
     }
 
-    fun resizeWidget(widget: HomeWidget, size: TileSize) =
-        changeLayout(R.string.widget_full) { replaced(widget.id, widget.copy(size = size).id, it) }
+    fun resizeWidget(widget: HomeWidget, size: TileSize) {
+        val resized = widget.copy(size = size)
+        if (widget in state.value.groups.widgets) changeGroups { replaced(widget, resized) }
+        else changeLayout(R.string.widget_full) { replaced(widget.id, resized.id, it) }
+    }
 
     fun moveWidget(widget: HomeWidget, before: String?) =
         changeLayout(R.string.home_full) { moved(widget.id, toDock = false, before, it) }
 
-    fun removeWidget(widget: HomeWidget) = changeLayout(R.string.home_full) { without(widget.id) }
+    fun removeWidget(widget: HomeWidget) {
+        if (widget in state.value.groups.widgets) changeGroups { without(widget) }
+        else changeLayout(R.string.home_full) { without(widget.id) }
+    }
+
+    /** Puts a group or widget in search right [before] another one, or last. */
+    fun moveInSearch(id: String, before: String?) = changeGroups { placed(id, before) }
 
     suspend fun widgetPreview(kind: WidgetKind) = withContext(io) { widgetSource.preview(kind) }
 
@@ -368,9 +387,11 @@ class LauncherViewModel(
     fun setStartsTyping(on: Boolean) = changeGroups { copy(startsTyping = on) }
 
     private fun changeGroups(change: SearchGroups.() -> SearchGroups) {
-        val groups = state.value.groups.change()
+        val before = state.value
+        val groups = before.groups.change()
         mutableState.update { it.copy(groups = groups) }
         groupsSource.save(groups)
+        giveBack(before)
     }
 
     fun saveSetup(file: String) {
@@ -446,10 +467,11 @@ class LauncherViewModel(
             val installed = withContext(io) { appSource.load() }
             val kinds = withContext(io) { widgetSource.load() }
             val layout = layoutSource.load(installed.all)
-            val ready = layout.widgets.filter(widgetSource::isReady).mapTo(HashSet()) { it.number }
+            val all = layout.widgets + state.value.groups.widgets
+            val ready = all.filter(widgetSource::isReady).mapTo(HashSet()) { it.number }
             mutableState.update { it.copy(installed = installed, layout = layout, widgetKinds = kinds, readyWidgets = ready) }
             // Left behind if the launcher was closed while a widget was being added.
-            (widgetSource.numbers() - layout.widgets.map { it.number }.toSet() - setOfNotNull(coming?.first?.number)).forEach(widgetSource::delete)
+            (widgetSource.numbers() - all.map { it.number }.toSet() - setOfNotNull(coming?.widget?.number)).forEach(widgetSource::delete)
         }
     }
 
@@ -494,11 +516,15 @@ class LauncherViewModel(
     }
 
     private fun setLayout(layout: HomeLayout) {
-        val gone = state.value.layout.widgets.map { it.number } - layout.widgets.map { it.number }.toSet()
+        val before = state.value
         mutableState.update { it.copy(layout = layout) }
         layoutSource.save(layout)
-        gone.forEach(widgetSource::delete)
+        giveBack(before)
     }
+
+    /** Lets Android forget the widgets that are gone since [before]. */
+    private fun giveBack(before: LauncherState) =
+        (before.allWidgets.map { it.number } - state.value.allWidgets.map { it.number }.toSet()).forEach(widgetSource::delete)
 
     private fun send(event: Event) {
         eventChannel.trySend(event)

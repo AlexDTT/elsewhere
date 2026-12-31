@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -82,8 +83,10 @@ import io.github.alexdtt.elsewhere.R
 import io.github.alexdtt.elsewhere.model.AppEntry
 import io.github.alexdtt.elsewhere.model.Category
 import io.github.alexdtt.elsewhere.model.HomeLayout
+import io.github.alexdtt.elsewhere.model.HomeWidget
 import io.github.alexdtt.elsewhere.model.SearchGroups
 import io.github.alexdtt.elsewhere.model.TileSize
+import io.github.alexdtt.elsewhere.model.nextPlace
 import io.github.alexdtt.elsewhere.model.placeTiles
 import io.github.alexdtt.elsewhere.model.searchByLabel
 
@@ -118,6 +121,9 @@ fun SearchScreen(
     /** False while search still follows the finger or is on its way out. */
     isOpen: Boolean = true,
     onDrag: Drag = {},
+    widgets: HomeWidgets = HomeWidgets(),
+    /** Puts a group or widget right before the one with the last value as its ID, or at the end. */
+    onPlace: (String, String?) -> Unit = { _, _ -> },
 ) {
     var query by remember { mutableStateOf("") }
     var openGroup by remember { mutableStateOf<Category?>(null) }
@@ -157,7 +163,7 @@ fun SearchScreen(
             },
             label = "group",
         ) { group ->
-            if (group == null) Groups(groups, searchGroups, groupsScroll, layout, actions, nameOf, rename, onResize, onOpen = { category, at ->
+            if (group == null) Groups(groups, searchGroups, groupsScroll, layout, actions, nameOf, rename, onResize, widgets, onPlace, onOpen = { category, at ->
                 focus.clearFocus()
                 if (!area.isEmpty) tile = TransformOrigin((at.x - area.left) / area.width, (at.y - area.top) / area.height)
                 openGroup = category
@@ -267,6 +273,8 @@ private fun Groups(
     nameOf: @Composable (Category) -> String,
     onRename: (Category) -> Unit,
     onResize: (Category, TileSize) -> Unit,
+    widgets: HomeWidgets,
+    onPlace: (String, String?) -> Unit,
     /** The second value is the middle of the group's tile on screen. */
     onOpen: (Category, Offset) -> Unit,
     onSettings: () -> Unit,
@@ -275,17 +283,35 @@ private fun Groups(
     // Looking through the groups needs the room the keyboard takes.
     LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) focus.clearFocus() }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 4.dp)) {
-        TileGrid(groups.keys.map(searchGroups::size), searchGroups.showsNames) {
-            groups.forEach { (category, apps) ->
-                key(category) {
+        val tiles = searchGroups.tiles(groups.keys.mapTo(HashSet()) { it.name } + widgets.shown.keys)
+        val byName = groups.keys.associateBy { it.name }
+        val sizes = tiles.map { id -> byName[id]?.let(searchGroups::size) ?: HomeWidget.parse(id)?.size ?: TileSize.SMALL }
+        fun moves(id: String): Moves {
+            val index = tiles.indexOf(id)
+            fun to(later: Boolean) = nextPlace(sizes, index, later)?.let { place -> { onPlace(id, (tiles - id).getOrNull(place)) } }
+            return Moves(to(later = false), to(later = true))
+        }
+        TileGrid(sizes, searchGroups.showsNames) {
+            tiles.forEach { id ->
+                val category = byName[id]
+                val widget = HomeWidget.parse(id)
+                if (widget != null) key(widget.number) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        WidgetTile(widget, moves(id), widgets, Modifier.fillMaxWidth().weight(1f), Modifier.background(Ink.copy(alpha = 0.14f)))
+                        // The widget itself already says its name.
+                        if (searchGroups.showsNames) TileName(widgets.shown.getValue(id), Modifier.clearAndSetSemantics {})
+                    }
+                }
+                if (category != null) key(category) {
                     GroupItem(
-                        apps, searchGroups.size(category), nameOf(category), searchGroups.showsNames, layout, actions,
+                        groups.getValue(category), moves(id), searchGroups.size(category), nameOf(category), searchGroups.showsNames, layout, actions,
                         onRename = { onRename(category) }, onResize = { onResize(category, it) }, onOpen = { onOpen(category, it) },
                     )
                 }
             }
         }
-        TextButton(onSettings, Modifier.fillMaxWidth().padding(top = TileRowGap)) { Text(stringResource(R.string.launcher_settings)) }
+        TextButton(widgets.add, Modifier.fillMaxWidth().padding(top = TileRowGap)) { Text(stringResource(R.string.add_widget)) }
+        TextButton(onSettings, Modifier.fillMaxWidth()) { Text(stringResource(R.string.launcher_settings)) }
     }
 }
 
@@ -311,11 +337,12 @@ private fun TileGrid(sizes: List<TileSize>, showsNames: Boolean, tiles: @Composa
     }
 }
 
-/** A tap opens the group. Holding its name or a free spot of its tile changes its size or name. */
+/** A tap opens the group. Holding its name or a free spot of its tile changes its size, name or place. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GroupItem(
     apps: List<AppEntry>,
+    moves: Moves,
     size: TileSize,
     name: String,
     showsName: Boolean,
@@ -345,10 +372,7 @@ private fun GroupItem(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             GroupTile(apps, size, layout, actions, Modifier.fillMaxWidth().weight(1f))
-            if (showsName) Text(
-                name, Modifier.padding(top = NameGap),
-                fontSize = 13.sp, lineHeight = NameHeight, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (showsName) TileName(name)
         }
         DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }, offset = DpOffset(16.dp, 0.dp)) {
             if (choosesSize) TileSize.entries.forEach { choice ->
@@ -356,10 +380,17 @@ private fun GroupItem(
             } else {
                 DropdownMenuItem(text = { Text(stringResource(R.string.size)) }, onClick = { choosesSize = true })
                 DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menuOpen = false; onRename() })
+                MoveChoices(moves) { menuOpen = false }
             }
         }
     }
 }
+
+@Composable
+private fun TileName(name: String, modifier: Modifier = Modifier) = Text(
+    name, modifier.padding(top = NameGap),
+    fontSize = 13.sp, lineHeight = NameHeight, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+)
 
 /** Four apps to tap directly for each square. With more, the last corner shows small icons and opens the whole group. */
 @Composable
