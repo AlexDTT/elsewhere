@@ -9,8 +9,8 @@ data class SavedSetup(
 ) {
     /** Files can be edited by hand, so nothing in them is taken for granted. */
     fun checked() = SavedSetup(
-        layout.dock.distinct().take(HomeLayout.COLUMNS).let { dock ->
-            HomeLayout(dock, layout.grid.distinct().minus(dock.toSet()).take(HomeLayout.GRID_SIZE))
+        layout.dock.distinct().filter { HomeWidget.parse(it) == null }.take(HomeLayout.COLUMNS).let { dock ->
+            HomeLayout(dock, HomeLayout.fitting(layout.grid.distinctBy { HomeWidget.parse(it)?.number ?: it }.minus(dock.toSet())))
         },
         Rules(rules.values.filterKeys(Rules::isKnown)),
         List(IDEA_COUNT) { ideas.getOrNull(it).orEmpty().replace('\n', ' ').take(IDEA_LENGTH) },

@@ -1,0 +1,80 @@
+package io.github.alexdtt.elsewhere.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeWidgetTest {
+    private var number = 0
+    private fun widget(size: TileSize) = HomeWidget(++number, size, "a.b/.C").id
+    private fun apps(count: Int) = (1..count).map { "app$it/Main" }
+
+    @Test fun `a widget survives being saved as text and nonsense is refused`() {
+        val widget = HomeWidget(12, TileSize.WIDE, "com.a/com.a.Main\$In:ner")
+        assertEquals(widget, HomeWidget.parse(widget.id))
+        for (bad in listOf("a.b/Main", "widget:", "widget:x:WIDE:a/b", "widget:1:HUGE:a/b", "widget:1:LARGE:a/b", "widget:1:WIDE", "widget:1:WIDE:ab"))
+            assertNull(bad, HomeWidget.parse(bad))
+    }
+
+    @Test fun `apps flow around widgets`() {
+        assertEquals(listOf(0, 1, 2, 3, 4), HomeLayout.arrange(apps(5)))
+        assertEquals(listOf(0, 2, 3, 6, 7, 8), HomeLayout.arrange(listOf(widget(TileSize.SMALL)) + apps(5)))
+        assertEquals(listOf(0, 1, 2, 3, 4, 12), HomeLayout.arrange(apps(4) + widget(TileSize.WIDE) + "x/Main"))
+        assertEquals(listOf(0, 1, 4, 5, 2), HomeLayout.arrange(apps(4) + widget(TileSize.TALL)))
+        assertEquals(listOf(0, 2), HomeLayout.arrange(listOf(widget(TileSize.SMALL), widget(TileSize.SMALL))))
+    }
+
+    @Test fun `everything that has enough cells fits without overlapping`() {
+        val sizes = HomeWidget.SIZES
+        val mixes = listOf(emptyList<TileSize>()) + sizes.map(::listOf) + sizes.flatMap { a -> sizes.map { listOf(a, it) } } +
+            listOf(List(3) { TileSize.SMALL }, List(4) { TileSize.SMALL }, listOf(TileSize.SMALL, TileSize.WIDE, TileSize.SMALL))
+        for (mix in mixes) {
+            val room = HomeLayout.GRID_SIZE - mix.sumOf { it.columns * it.rows * 4 }
+            // A wide and a tall one cross each other wherever they are.
+            if (room < 0 || TileSize.WIDE in mix && TileSize.TALL in mix) { assertNull("$mix", HomeLayout.arrange(mix.map(::widget))); continue }
+            for (first in 0..room) for (between in listOf(0, room - first)) {
+                val widgets = mix.map(::widget)
+                val grid = apps(first) + widgets.take(1) + (1..between).map { "between$it/Main" } + widgets.drop(1)
+                val starts = HomeLayout.arrange(grid)
+                assertNotNull("$mix after $first", starts)
+                val cells = grid.zip(starts!!).flatMap { (id, start) ->
+                    val widget = HomeWidget.parse(id) ?: return@flatMap listOf(start)
+                    assertTrue(start % 4 + widget.columns <= 4)
+                    (0 until widget.rows).flatMap { row -> (0 until widget.columns).map { start + row * 4 + it } }
+                }
+                assertEquals("$mix after $first", cells.size, cells.toSet().size)
+                assertTrue(cells.all { it in 0 until HomeLayout.GRID_SIZE })
+            }
+            val full = apps(room) + mix.map(::widget)
+            assertNull(HomeLayout(grid = full).withInGrid("one/more", full.toSet()))
+        }
+    }
+
+    @Test fun `a widget changes size in its place only when there is room`() {
+        val small = HomeWidget(1, TileSize.SMALL, "a.b/.C")
+        val wide = small.copy(size = TileSize.WIDE)
+        val roomy = HomeLayout(grid = listOf("x/Main", small.id, "y/Main"))
+        assertEquals(listOf("x/Main", wide.id, "y/Main"), roomy.replaced(small.id, wide.id, roomy.grid.toSet())?.grid)
+        val full = HomeLayout(grid = apps(12) + small.id)
+        assertNull(full.replaced(small.id, wide.id, full.grid.toSet()))
+        assertNull(roomy.replaced("gone", wide.id, roomy.grid.toSet()))
+    }
+
+    @Test fun `a finger over any part of a widget points at it`() {
+        val wide = widget(TileSize.WIDE)
+        val grid = listOf("a/Main", "b/Main", wide, "c/Main")
+        assertEquals("b/Main", HomeLayout.at(grid, 0, 1))
+        assertEquals("c/Main", HomeLayout.at(grid, 0, 2))
+        assertEquals(wide, HomeLayout.at(grid, 0, 3))
+        assertEquals(wide, HomeLayout.at(grid, 2, 3))
+        assertNull(HomeLayout.at(grid, 3, 0))
+    }
+
+    @Test fun `a file with too much or twice the same widget is put right`() {
+        val wide = HomeWidget(1, TileSize.WIDE, "a.b/.C")
+        val messy = HomeLayout(listOf(wide.id, "d/Main"), listOf(wide.id, wide.copy(size = TileSize.SMALL).id) + apps(20))
+        assertEquals(HomeLayout(listOf("d/Main"), listOf(wide.id) + apps(8)), SavedSetup(messy, Rules(), emptyList()).checked().layout)
+    }
+}
